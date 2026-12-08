@@ -6,12 +6,13 @@
 
 import React, { useState, useRef, useEffect } from 'react';
 import { ThemeId, ThemeConfig } from '../types';
-import { pickAndScanFolder, importSongPairs, isFolderPickerSupported, ImportProgress, ImportResult } from '../utils/folderImport';
+import { pickAndScanFolder, importSongPairs, isFolderPickerSupported, ImportProgress, ImportResult, SaveOutcome } from '../utils/folderImport';
+import { isQuotaError, QUOTA_MESSAGE } from '../utils/storageHealth';
 
 interface UploadModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onBulkImport: (name: string, mp3File: File, lyricsFile: File, categories: ThemeId[]) => Promise<boolean>;
+  onBulkImport: (name: string, mp3File: File, lyricsFile: File, categories: ThemeId[]) => Promise<SaveOutcome>;
   allThemes: Record<string, ThemeConfig>;
   activeTheme: ThemeConfig;
   currentThemeId: ThemeId;
@@ -90,20 +91,23 @@ const UploadModal: React.FC<UploadModalProps> = ({
         : [currentThemeId === 'classic' ? 'christmas' : currentThemeId];
 
       // Call parent's bulk import which handles storage
-      const success = await onBulkImport(title, audio, lyrics, themeIds);
-      
-      if (success) {
+      const outcome = await onBulkImport(title, audio, lyrics, themeIds);
+
+      if (outcome === 'added') {
         setStagedFiles({});
         setUploadTitle('');
         setUploadCategories([]);
         setIsProcessing(false);
         handleClose();
       } else {
-        alert("Error saving song.");
+        alert(`"${title}" is already in your library. Change the title to add it as a separate song.`);
         setIsProcessing(false);
       }
     } catch (err) {
-      alert("Error saving song.");
+      console.error('Failed to save song', err);
+      alert(isQuotaError(err)
+        ? QUOTA_MESSAGE
+        : `Couldn't save the song: ${err instanceof Error ? err.message : String(err)}`);
       setIsProcessing(false);
     }
   };
@@ -234,13 +238,25 @@ const UploadModal: React.FC<UploadModalProps> = ({
           {folderImportResult && (
             <div className={`p-3 rounded-xl mb-3 ${isDark ? 'bg-green-900/30' : 'bg-green-100'}`}>
               <div className={`font-semibold mb-1 ${isDark ? 'text-green-400' : 'text-green-700'}`}>
-                Import Complete!
+                {folderImportResult.stoppedForQuota ? 'Import Stopped' : 'Import Complete!'}
               </div>
               <div className={`text-sm space-y-1 ${isDark ? 'text-green-300/80' : 'text-green-600'}`}>
                 <div>{folderImportResult.imported} songs imported</div>
                 <div>{folderImportResult.categorized} auto-categorized, {folderImportResult.uncategorized} uncategorized</div>
-                {folderImportResult.skipped > 0 && (
-                  <div className="text-yellow-500">{folderImportResult.skipped} skipped</div>
+                {folderImportResult.duplicates > 0 && (
+                  <div className="text-yellow-500">{folderImportResult.duplicates} already in your library (skipped)</div>
+                )}
+                {folderImportResult.stoppedForQuota && (
+                  <div className="text-red-400 font-semibold">{QUOTA_MESSAGE}</div>
+                )}
+                {folderImportResult.errors.length > 0 && (
+                  <div className="text-red-400">
+                    {folderImportResult.errors.length} couldn't be saved:
+                    <ul className="list-disc ml-5 text-xs">
+                      {folderImportResult.errors.slice(0, 5).map((e, i) => <li key={i} className="break-words">{e}</li>)}
+                      {folderImportResult.errors.length > 5 && <li>and {folderImportResult.errors.length - 5} more</li>}
+                    </ul>
+                  </div>
                 )}
               </div>
             </div>

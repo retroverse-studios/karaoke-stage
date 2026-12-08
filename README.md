@@ -76,6 +76,10 @@ Click **"Enable Mic"** in the player to turn on pitch detection. The app compare
 
 > **How accurate is the score?** It's a party score, not a judge. Your pitch is compared against the dominant pitch of the whole backing-track mix (bass and drums included), not an extracted melody line, so scores vary by arrangement. Singing the right note an octave up or down counts as in tune. Tracks with a clear guide vocal or lead instrument score most sensibly.
 
+### Keeping Your Library
+
+Songs are stored in the browser (IndexedDB). After your first import the app asks the browser to keep that data, and **Settings → General → Library Storage** shows whether it agreed. Unprotected data can be cleared when the disk runs low, and Safari clears sites that go unused for about a week. Keep your original song folder so you can re-import. If the disk fills up mid-import, the import stops and tells you how many songs were saved.
+
 ### Organizing Songs
 
 - Use the category bar to filter songs by theme

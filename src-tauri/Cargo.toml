@@ -1,6 +1,6 @@
 [package]
 name = "karaoke-stage"
-version = "1.0.0"
+version = "1.0.1"
 description = "Themed CDG+MP3 and LRC karaoke player"
 authors = ["Michael Borck"]
 edition = "2021"

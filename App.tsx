@@ -15,6 +15,8 @@ import { ThemeId, ThemeConfig } from './types';
 import { SongMetadata } from './services';
 import { useSettings } from './hooks/useSettings';
 import { useSongLibrary } from './hooks/useSongLibrary';
+import { SaveOutcome } from './utils/folderImport';
+import { requestPersistentStorage } from './utils/storageHealth';
 
 const App: React.FC = () => {
   // Use extracted hooks
@@ -70,35 +72,33 @@ const App: React.FC = () => {
     knownTitlesRef.current = new Set(songs.map(s => s.title.trim().toLowerCase()));
   }, [songs]);
 
-  // Handler for bulk import (used by UploadModal). Returns false for
-  // duplicates so folder imports count them as skipped.
+  // Handler for every import path (used by UploadModal). Duplicates (same
+  // title, case-insensitive) are reported, not saved; storage failures throw
+  // so callers can tell a full disk from an existing song.
   const handleBulkImport = async (
     name: string,
     mp3File: File,
     lyricsFile: File,
     categories: ThemeId[]
-  ): Promise<boolean> => {
+  ): Promise<SaveOutcome> => {
     const titleKey = name.trim().toLowerCase();
     if (knownTitlesRef.current.has(titleKey)) {
-      return false;
+      return 'duplicate';
     }
-    try {
-      const themeIds: ThemeId[] = categories.length > 0
-        ? categories
-        : [settings.themeId === 'classic' ? 'christmas' : settings.themeId];
+    const themeIds: ThemeId[] = categories.length > 0
+      ? categories
+      : [settings.themeId === 'classic' ? 'christmas' : settings.themeId];
 
-      await addSong({
-        title: name,
-        audioFile: mp3File,
-        lyricsFile,
-        themeIds
-      });
-      knownTitlesRef.current.add(titleKey);
-      return true;
-    } catch (err) {
-      console.error("Failed to save song", err);
-      return false;
-    }
+    await addSong({
+      title: name,
+      audioFile: mp3File,
+      lyricsFile,
+      themeIds
+    });
+    knownTitlesRef.current.add(titleKey);
+    // The library now holds data worth keeping: ask the browser not to evict it
+    void requestPersistentStorage();
+    return 'added';
   };
 
   // Settings updates that delete a custom category must also strip that id

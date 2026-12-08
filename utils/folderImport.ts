@@ -1,5 +1,9 @@
 import { ThemeId } from '../types';
 import { matchCategories } from './categoryMatcher';
+import { isQuotaError } from './storageHealth';
+
+/** Outcome of saving one song: added, or skipped because the title exists. Real failures throw. */
+export type SaveOutcome = 'added' | 'duplicate';
 
 // File System Access API (WICG) — not yet in TypeScript's DOM lib
 declare global {
@@ -26,7 +30,12 @@ export interface ImportProgress {
 
 export interface ImportResult {
   imported: number;
+  /** Songs not imported for any reason (duplicates + errors + not attempted) */
   skipped: number;
+  /** Songs skipped because a song with the same title is already in the library */
+  duplicates: number;
+  /** True when the import stopped early because storage was full */
+  stoppedForQuota: boolean;
   categorized: number;
   uncategorized: number;
   errors: string[];
@@ -169,12 +178,14 @@ export async function pickAndScanFolder(
  */
 export async function importSongPairs(
   pairs: SongPair[],
-  saveSong: (name: string, mp3: File, lyrics: File, categories: ThemeId[]) => Promise<boolean>,
+  saveSong: (name: string, mp3: File, lyrics: File, categories: ThemeId[]) => Promise<SaveOutcome>,
   onProgress?: (progress: ImportProgress) => void
 ): Promise<ImportResult> {
   const result: ImportResult = {
     imported: 0,
     skipped: 0,
+    duplicates: 0,
+    stoppedForQuota: false,
     categorized: 0,
     uncategorized: 0,
     errors: []
@@ -198,9 +209,9 @@ export async function importSongPairs(
         ? pair.suggestedCategories 
         : [];
       
-      const success = await saveSong(pair.name, pair.mp3File, pair.lyricsFile, categories);
-      
-      if (success) {
+      const outcome = await saveSong(pair.name, pair.mp3File, pair.lyricsFile, categories);
+
+      if (outcome === 'added') {
         result.imported++;
         if (categories.length > 0) {
           result.categorized++;
@@ -208,10 +219,18 @@ export async function importSongPairs(
           result.uncategorized++;
         }
       } else {
+        result.duplicates++;
         result.skipped++;
       }
     } catch (err) {
-      result.errors.push(`${pair.name}: ${err}`);
+      if (isQuotaError(err)) {
+        // Every later save would fail the same way: stop and report
+        result.stoppedForQuota = true;
+        result.skipped += pairs.length - i;
+        break;
+      }
+      const msg = err instanceof Error ? err.message : String(err);
+      result.errors.push(`${pair.name}: ${msg}`);
       result.skipped++;
     }
   }

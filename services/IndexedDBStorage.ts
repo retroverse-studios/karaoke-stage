@@ -71,6 +71,7 @@ class IndexedDBStorage implements StorageService {
       };
 
       request.onerror = () => reject(request.error);
+      transaction.onabort = () => reject(transaction.error);
     });
   }
 
@@ -135,7 +136,9 @@ class IndexedDBStorage implements StorageService {
         resolve(metadata);
       };
 
-      transaction.onerror = () => reject(transaction.error);
+      transaction.onerror = () => reject(transaction.error ?? new DOMException('The browser cancelled the save', 'AbortError'));
+      // Quota errors abort the transaction at commit without a request error
+      transaction.onabort = () => reject(transaction.error ?? new DOMException('The browser cancelled the save', 'AbortError'));
     });
   }
 
@@ -158,7 +161,9 @@ class IndexedDBStorage implements StorageService {
       };
 
       transaction.oncomplete = () => resolve();
-      transaction.onerror = () => reject(transaction.error);
+      transaction.onerror = () => reject(transaction.error ?? new DOMException('The browser cancelled the save', 'AbortError'));
+      // Quota errors abort the transaction at commit without a request error
+      transaction.onabort = () => reject(transaction.error ?? new DOMException('The browser cancelled the save', 'AbortError'));
     });
   }
 
@@ -182,7 +187,9 @@ class IndexedDBStorage implements StorageService {
       };
 
       transaction.oncomplete = () => resolve();
-      transaction.onerror = () => reject(transaction.error);
+      transaction.onerror = () => reject(transaction.error ?? new DOMException('The browser cancelled the save', 'AbortError'));
+      // Quota errors abort the transaction at commit without a request error
+      transaction.onabort = () => reject(transaction.error ?? new DOMException('The browser cancelled the save', 'AbortError'));
     });
   }
 
@@ -195,7 +202,9 @@ class IndexedDBStorage implements StorageService {
       store.delete(id);
 
       transaction.oncomplete = () => resolve();
-      transaction.onerror = () => reject(transaction.error);
+      transaction.onerror = () => reject(transaction.error ?? new DOMException('The browser cancelled the save', 'AbortError'));
+      // Quota errors abort the transaction at commit without a request error
+      transaction.onabort = () => reject(transaction.error ?? new DOMException('The browser cancelled the save', 'AbortError'));
     });
   }
 }

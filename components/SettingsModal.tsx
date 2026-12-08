@@ -2,6 +2,7 @@
 import React, { useState, useEffect } from 'react';
 import { UserSettings, CategoryDisplayMode, CustomCategory, ParticleType, ThemeConfig } from '../types';
 import { THEMES } from '../constants';
+import { isStoragePersistent, requestPersistentStorage } from '../utils/storageHealth';
 
 interface SettingsModalProps {
   settings: UserSettings;
@@ -52,6 +53,11 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ settings, onUpdateSetting
     particleType: 'star'
   });
   const [editingCategory, setEditingCategory] = useState<string | null>(null);
+  const [storagePersistent, setStoragePersistent] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    isStoragePersistent().then(setStoragePersistent);
+  }, []);
 
   // Close on Escape
   useEffect(() => {
@@ -227,6 +233,31 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ settings, onUpdateSetting
                   aria-label="Backing track volume"
                   className="w-full accent-purple-600"
                 />
+              </div>
+
+              {/* Library storage protection */}
+              <div className={`p-4 rounded-xl ${settings.darkMode ? 'bg-white/5' : 'bg-gray-50'}`}>
+                <h3 className={`font-semibold ${settings.darkMode ? 'text-white' : 'text-gray-900'}`}>
+                  Library Storage
+                </h3>
+                {storagePersistent ? (
+                  <p className="text-sm text-green-500">Protected: the browser will keep your songs.</p>
+                ) : (
+                  <>
+                    <p className={`text-sm mb-3 ${settings.darkMode ? 'text-gray-400' : 'text-gray-500'}`}>
+                      Not protected: the browser may clear your songs if the disk runs low
+                      (Safari also clears sites unused for about a week). Keep your original
+                      song folder so you can re-import.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={async () => setStoragePersistent(await requestPersistentStorage(true))}
+                      className="px-4 py-2 rounded-lg text-sm font-bold bg-purple-600 hover:bg-purple-500 text-white"
+                    >
+                      Ask the browser to keep my songs
+                    </button>
+                  </>
+                )}
               </div>
 
               {/* Category Display Mode */}
