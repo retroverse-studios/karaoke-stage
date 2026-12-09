@@ -190,6 +190,10 @@ full feature parity with Chrome.
 | Folder import | Yes | Yes | No | No |
 | Singing score (mic) | Yes | Yes | Yes | Yes |
 
+## How it is made
+
+Michael Borck had the idea for Karaoke Stage and directs the work. Generative AI models were used all through its development, for brainstorming, for trying out versions, and for writing most of the code and text. He reviews and approves what is published.
+
 ## License
 
 MIT License - see [LICENSE](LICENSE) file for details.
