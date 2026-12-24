@@ -13,6 +13,7 @@
 export * from './types';
 export { CdgRenderer, createCdgRenderer } from './CdgRenderer';
 export { LrcRenderer, createLrcRenderer } from './LrcRenderer';
+export { readLyrics } from './lyricsFile';
 
 import { KaraokeRenderer, KaraokeFormatType } from './types';
 import { CdgRenderer } from './CdgRenderer';

@@ -13,14 +13,14 @@ A modern, themed karaoke player supporting CDG+MP3 and LRC formats. Built with R
 - **Bulk Import** - Import entire folders of karaoke files with automatic MP3+CDG/LRC pair detection
 - **Auto-Categorization** - Smart keyword matching automatically suggests categories based on song titles
 - **Dark/Light Mode** - Toggle between dark and light themes
-- **Offline Storage** - Songs are stored in IndexedDB, no server required
+- **Works Offline** - Songs are stored on your device (IndexedDB), and after the first visit the web app opens with no internet. Install it from the browser's menu to run it in its own window
 - **Responsive Design** - Works on desktop and tablet devices
 
 ## Getting Started
 
 ### Prerequisites
 
-- Node.js 18+
+- Node.js 20.19+ or 22.12+
 - A modern browser (Chrome or Edge recommended for folder import feature)
 
 ### Installation
@@ -95,7 +95,7 @@ Songs are stored in the browser (IndexedDB). After your first import the app ask
 ### Organizing Songs
 
 - Use the category bar to filter songs by theme
-- Click the tag icon on a song card to assign/remove categories
+- Click the tag icon on a song card to assign/remove categories. A song with none appears under All Songs
 - Click the pencil icon to rename songs
 - Create custom categories in Settings > Custom Categories
 
@@ -104,7 +104,7 @@ Songs are stored in the browser (IndexedDB). After your first import the app ask
 Click the gear icon to access:
 - **General**: Dark/light mode, category display format
 - **Show/Hide**: Toggle visibility of categories in the navigation bar
-- **Custom Categories**: Create categories with custom emoji, color, and particle effects
+- **Custom Categories**: Create and edit categories with custom emoji, color, and particle effects
 
 ## Tech Stack
 
@@ -136,6 +136,7 @@ karaoke-stage/
 │   ├── types.ts           # Renderer interfaces
 │   ├── CdgRenderer.ts     # CDG format support
 │   ├── LrcRenderer.ts     # LRC format support (+ tests)
+│   ├── lyricsFile.ts      # Reads and checks lyrics files on import (+ tests)
 │   └── index.ts           # Format factory / detection
 ├── hooks/
 │   ├── usePitchDetection.ts # Mic capture, pitch analysis, scoring
@@ -148,6 +149,7 @@ karaoke-stage/
 │   ├── categoryMatcher.ts # Keyword-based categorization (+ tests)
 │   ├── dialogs.ts         # Queue behind DialogHost (+ tests)
 │   ├── folderImport.ts    # Folder scanning logic (+ tests)
+│   ├── offline.ts         # Registers the service worker
 │   ├── pitchDetection.ts  # Autocorrelation pitch detection (+ tests)
 │   ├── songTitle.ts       # Song titles from file names (+ tests)
 │   ├── storageHealth.ts   # Full-disk detection, persistent storage
@@ -157,6 +159,7 @@ karaoke-stage/
 ├── App.tsx                # Main app component
 ├── constants.tsx          # Theme definitions
 ├── types.ts               # TypeScript types
+├── sw.template.js         # Service worker; the build writes it out as sw.js
 └── index.tsx              # Entry point
 ```
 
@@ -177,7 +180,7 @@ docker compose up -d
 
 Images are published to `ghcr.io/retroverse-studios/karaoke-stage` (amd64 + arm64) by
 `.github/workflows/docker.yml`. Note: microphone scoring and folder import need a secure
-context — they work on `localhost`, but LAN devices over plain HTTP get playback only.
+context, and so does opening offline — they work on `localhost`, but LAN devices over plain HTTP get playback only.
 Front it with an HTTPS reverse proxy (Caddy, Traefik) to enable them everywhere.
 
 ### Desktop (Tauri)

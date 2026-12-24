@@ -59,6 +59,8 @@ interface ScanState {
   found: number;
   /** True when a directory was skipped because of the depth limit */
   depthLimited: boolean;
+  /** Songs' files and folders that couldn't be read */
+  unreadable: number;
 }
 
 async function scanDirectory(
@@ -73,24 +75,34 @@ async function scanDirectory(
   const lrcFiles: Map<string, File> = new Map();
   const subdirs: FileSystemDirectoryHandle[] = [];
 
-  // First pass: collect files and subdirectories
-  for await (const entry of dirHandle.values()) {
+  // First pass: collect files and subdirectories. One that can't be read is
+  // counted and passed over, so it doesn't cost the user the whole import
+  const entries: FileSystemHandle[] = [];
+  try {
+    for await (const entry of dirHandle.values()) entries.push(entry);
+  } catch (err) {
+    // The folder the user picked must open; ones inside it may not
+    if (depth === 0) throw err;
+    console.warn(`Couldn't read the folder ${dirHandle.name}`, err);
+    state.unreadable++;
+  }
+  for (const entry of entries) {
     // Skip macOS AppleDouble sidecars and hidden files (common on exFAT
     // drives): '._Song.mp3' would otherwise pair into a junk song
     if (entry.name.startsWith('._') || entry.name.startsWith('.')) continue;
     if (entry.kind === 'file') {
       state.scanned++;
-      const fileHandle = entry as FileSystemFileHandle;
-      const file = await fileHandle.getFile();
-      const nameLower = file.name.toLowerCase();
-      const baseName = file.name.replace(/\.[^/.]+$/, '').toLowerCase();
-
-      if (nameLower.endsWith('.mp3')) {
-        mp3Files.set(baseName, file);
-      } else if (nameLower.endsWith('.cdg')) {
-        cdgFiles.set(baseName, file);
-      } else if (nameLower.endsWith('.lrc')) {
-        lrcFiles.set(baseName, file);
+      const nameLower = entry.name.toLowerCase();
+      const files = nameLower.endsWith('.mp3') ? mp3Files
+        : nameLower.endsWith('.cdg') ? cdgFiles
+        : nameLower.endsWith('.lrc') ? lrcFiles
+        : null;
+      if (!files) continue;
+      try {
+        files.set(nameLower.replace(/\.[^/.]+$/, ''), await (entry as FileSystemFileHandle).getFile());
+      } catch (err) {
+        console.warn(`Couldn't read ${entry.name}`, err);
+        state.unreadable++;
       }
     } else if (entry.kind === 'directory') {
       subdirs.push(entry as FileSystemDirectoryHandle);
@@ -140,7 +152,7 @@ async function scanDirectory(
  */
 export async function pickAndScanFolder(
   onProgress?: (progress: ImportProgress) => void
-): Promise<{ pairs: SongPair[]; depthLimited: boolean }> {
+): Promise<{ pairs: SongPair[]; depthLimited: boolean; unreadable: number }> {
   if (!window.showDirectoryPicker) {
     throw new Error('Folder picker not supported in this browser. Please use Chrome or Edge.');
   }
@@ -160,7 +172,7 @@ export async function pickAndScanFolder(
     total: 0
   });
 
-  const state: ScanState = { scanned: 0, found: 0, depthLimited: false };
+  const state: ScanState = { scanned: 0, found: 0, depthLimited: false, unreadable: 0 };
   await scanDirectory(dirHandle, pairs, state, (s) => {
     onProgress?.({
       phase: 'scanning',
@@ -171,7 +183,7 @@ export async function pickAndScanFolder(
     });
   });
 
-  return { pairs, depthLimited: state.depthLimited };
+  return { pairs, depthLimited: state.depthLimited, unreadable: state.unreadable };
 }
 
 /**
@@ -205,11 +217,7 @@ export async function importSongPairs(
     });
 
     try {
-      // Use suggested categories, or default to empty (uncategorized)
-      const categories = pair.suggestedCategories.length > 0 
-        ? pair.suggestedCategories 
-        : [];
-      
+      const categories = pair.suggestedCategories;
       const outcome = await saveSong(pair.name, pair.mp3File, pair.lyricsFile, categories);
 
       if (outcome === 'added') {

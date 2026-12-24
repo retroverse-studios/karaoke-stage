@@ -42,6 +42,8 @@ Flows worth driving:
 ## Gotchas
 
 - There should be no external requests (fonts are self-hosted); any is a regression.
+- The build registers a service worker (`sw.js`), which serves stored files. Use a fresh browser context after each build, or the first load shows the previous one.
+- To check offline use, stop the server and reload; the library and playback must still work.
 - `/favicon.ico` 404s — known, benign; ignore that console error.
 - Mic/pitch flows need `--use-fake-ui-for-media-stream --use-fake-device-for-media-stream` Chrome args to grant a fake mic headlessly.
 - The repo lives on an exFAT volume: `._*` AppleDouble files appear everywhere; they're gitignored, ignore them.

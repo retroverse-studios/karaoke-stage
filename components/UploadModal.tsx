@@ -33,7 +33,8 @@ const UploadModal: React.FC<UploadModalProps> = ({
   const [isProcessing, setIsProcessing] = useState(false);
   const [stagedFiles, setStagedFiles] = useState<{ audio?: File; lyrics?: File }>({});
   const [uploadTitle, setUploadTitle] = useState('');
-  const [uploadCategories, setUploadCategories] = useState<ThemeId[]>([]);
+  // null until the user picks: then the category being browsed applies
+  const [uploadCategories, setUploadCategories] = useState<ThemeId[] | null>(null);
   
   const [folderImportProgress, setFolderImportProgress] = useState<ImportProgress | null>(null);
   const [folderImportResult, setFolderImportResult] = useState<ImportResult | null>(null);
@@ -43,7 +44,7 @@ const UploadModal: React.FC<UploadModalProps> = ({
 
   const handleClose = () => {
     setUploadTitle('');
-    setUploadCategories([]);
+    setUploadCategories(null);
     setStagedFiles({});
     setFolderImportProgress(null);
     setFolderImportResult(null);
@@ -62,6 +63,9 @@ const UploadModal: React.FC<UploadModalProps> = ({
   }, [isOpen]);
 
   if (!isOpen) return null;
+
+  const effectiveCategories = uploadCategories
+    ?? (currentThemeId === 'classic' ? [] : [currentThemeId]);
 
   const handleFileChange = (type: 'audio' | 'lyrics') => {
     const file = type === 'audio'
@@ -87,17 +91,14 @@ const UploadModal: React.FC<UploadModalProps> = ({
     setIsProcessing(true);
     try {
       const title = uploadTitle.trim() || songTitleFromFile(audio.name);
-      const themeIds = uploadCategories.length > 0
-        ? uploadCategories
-        : [currentThemeId === 'classic' ? 'christmas' : currentThemeId];
 
       // Call parent's bulk import which handles storage
-      const outcome = await onBulkImport(title, audio, lyrics, themeIds);
+      const outcome = await onBulkImport(title, audio, lyrics, effectiveCategories);
 
       if (outcome === 'added') {
         setStagedFiles({});
         setUploadTitle('');
-        setUploadCategories([]);
+        setUploadCategories(null);
         setIsProcessing(false);
         handleClose();
       } else {
@@ -123,11 +124,15 @@ const UploadModal: React.FC<UploadModalProps> = ({
     
     try {
       // Step 1: Scan folder for mp3+cdg pairs
-      const { pairs, depthLimited } = await pickAndScanFolder((progress) => {
+      const { pairs, depthLimited, unreadable } = await pickAndScanFolder((progress) => {
         setFolderImportProgress(progress);
       });
       if (depthLimited) {
         await showAlert('Note: folders nested deeper than 5 levels were not scanned. Import those folders directly to include their songs.');
+      }
+
+      if (unreadable > 0) {
+        await showAlert(`Note: ${unreadable} ${unreadable === 1 ? 'file or folder' : 'files or folders'} couldn't be read and will be left out.`);
       }
 
       if (pairs.length === 0) {
@@ -153,12 +158,6 @@ const UploadModal: React.FC<UploadModalProps> = ({
       void showAlert(`Folder import failed: ${err.message}`);
       setFolderImportProgress(null);
     }
-  };
-
-  const getEffectiveCategories = () => {
-    return uploadCategories.length > 0 
-      ? uploadCategories 
-      : [currentThemeId === 'classic' ? 'christmas' : currentThemeId];
   };
 
   const themes = Object.values(allThemes) as ThemeConfig[];
@@ -243,7 +242,10 @@ const UploadModal: React.FC<UploadModalProps> = ({
               </div>
               <div className={`text-sm space-y-1 ${isDark ? 'text-green-300/80' : 'text-green-600'}`}>
                 <div>{folderImportResult.imported} songs imported</div>
-                <div>{folderImportResult.categorized} auto-categorized, {folderImportResult.uncategorized} uncategorized</div>
+                <div>
+                  {folderImportResult.categorized} auto-categorized, {folderImportResult.uncategorized}{' '}
+                  {currentThemeId === 'classic' ? 'without a category (see All Songs)' : `added to ${activeTheme.name}`}
+                </div>
                 {folderImportResult.duplicates > 0 && (
                   <div className="text-yellow-500">{folderImportResult.duplicates} already in your library (skipped)</div>
                 )}
@@ -338,28 +340,19 @@ const UploadModal: React.FC<UploadModalProps> = ({
           
           <div className={`p-4 rounded-2xl border ${isDark ? 'bg-white/5 border-white/10' : 'bg-gray-50 border-gray-200'}`}>
             <p className={`text-[10px] uppercase tracking-tighter mb-2 ${isDark ? 'text-gray-500' : 'text-gray-400'}`}>
-              4. Categories (select one or more)
+              4. Categories (optional)
             </p>
             <div className="flex flex-wrap gap-2">
               {themes.filter(t => t.id !== 'classic').map(t => {
-                const effectiveCategories = getEffectiveCategories();
                 const isSelected = effectiveCategories.includes(t.id as ThemeId);
                 return (
                   <button
                     key={t.id}
                     type="button"
                     onClick={() => {
-                      setUploadCategories(prev => {
-                        const current = prev.length > 0 
-                          ? prev 
-                          : [currentThemeId === 'classic' ? 'christmas' : currentThemeId];
-                        if (current.includes(t.id as ThemeId)) {
-                          if (current.length <= 1) return current;
-                          return current.filter(id => id !== t.id);
-                        } else {
-                          return [...current, t.id as ThemeId];
-                        }
-                      });
+                      setUploadCategories(isSelected
+                        ? effectiveCategories.filter(id => id !== t.id)
+                        : [...effectiveCategories, t.id as ThemeId]);
                     }}
                     className={`px-3 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 text-white ${
                       isSelected ? 'ring-2 ring-white' : 'opacity-60 hover:opacity-100'

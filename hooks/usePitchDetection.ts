@@ -48,8 +48,10 @@ export interface UsePitchDetectionReturn {
   enableMic: () => Promise<void>;
   /** Disable microphone */
   disableMic: () => void;
-  /** Connect reference audio element for comparison */
-  connectReferenceAudio: (audioElement: HTMLAudioElement) => void;
+  /** Connect reference audio element for comparison; false if it couldn't be */
+  connectReferenceAudio: (audioElement: HTMLAudioElement) => boolean;
+  /** How loud the connected reference audio plays (0-1); scoring is unaffected */
+  setReferenceVolume: (volume: number) => void;
   /** Reset stats (call at start of song) */
   resetStats: () => void;
   /** Trigger confetti callback when streak hits threshold */
@@ -83,6 +85,7 @@ export function usePitchDetection(): UsePitchDetectionReturn {
   const micStreamRef = useRef<MediaStream | null>(null);
   const micAnalyserRef = useRef<AnalyserNode | null>(null);
   const refAnalyserRef = useRef<AnalyserNode | null>(null);
+  const refGainRef = useRef<GainNode | null>(null);
   const refSourceRef = useRef<MediaElementAudioSourceNode | null>(null);
   const animationFrameRef = useRef<number | null>(null);
   const streakConfettiCallbackRef = useRef<(() => void) | null>(null);
@@ -113,6 +116,15 @@ export function usePitchDetection(): UsePitchDetectionReturn {
   // Enable microphone
   const enableMic = useCallback(async () => {
     if (enablingMicRef.current || micStreamRef.current) return;
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setPitch(prev => ({
+        ...prev,
+        error: window.isSecureContext
+          ? 'This browser does not offer microphone access.'
+          : 'The microphone needs a secure address: open the app over HTTPS, or on localhost.'
+      }));
+      return;
+    }
     enablingMicRef.current = true;
     const request = ++micRequestRef.current;
     let stream: MediaStream | null = null;
@@ -199,7 +211,7 @@ export function usePitchDetection(): UsePitchDetectionReturn {
 
       // Check if already connected
       if (refSourceRef.current) {
-        return;
+        return true;
       }
 
       // A suspended context silences any element routed through it
@@ -214,14 +226,23 @@ export function usePitchDetection(): UsePitchDetectionReturn {
       analyser.smoothingTimeConstant = 0.8;
       
       source.connect(analyser);
-      analyser.connect(audioContext.destination); // Still output to speakers
+      const gain = audioContext.createGain();
+      analyser.connect(gain);
+      gain.connect(audioContext.destination); // Still output to speakers
       
       refSourceRef.current = source;
       refAnalyserRef.current = analyser;
+      refGainRef.current = gain;
+      return true;
     } catch (err) {
       console.error('Failed to connect reference audio:', err);
+      return false;
     }
   }, [getAudioContext]);
+
+  const setReferenceVolume = useCallback((volume: number) => {
+    if (refGainRef.current) refGainRef.current.gain.value = volume;
+  }, []);
 
   // Analysis loop
   const startAnalysisLoop = useCallback(() => {
@@ -347,6 +368,7 @@ export function usePitchDetection(): UsePitchDetectionReturn {
       }
       refSourceRef.current = null;
       refAnalyserRef.current = null;
+      refGainRef.current = null;
     };
   }, [disableMic]);
 
@@ -356,6 +378,7 @@ export function usePitchDetection(): UsePitchDetectionReturn {
     enableMic,
     disableMic,
     connectReferenceAudio,
+    setReferenceVolume,
     resetStats,
     onStreakConfetti,
   };

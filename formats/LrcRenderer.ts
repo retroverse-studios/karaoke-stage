@@ -17,7 +17,7 @@
  *   [offset:+/- ms]
  */
 
-import { KaraokeRenderer, RenderResult, KaraokeFormatType, LrcLine, LrcMetadata, LyricsDisplay } from './types';
+import { KaraokeRenderer, RenderResult, KaraokeFormatType, LrcLine, LrcMetadata } from './types';
 
 export class LrcRenderer implements KaraokeRenderer {
   readonly formatType: KaraokeFormatType = 'lrc';

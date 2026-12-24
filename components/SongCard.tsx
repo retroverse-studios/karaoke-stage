@@ -23,7 +23,7 @@ const SongCard: React.FC<SongCardProps> = ({ song, onSelect, onDelete, onRename,
   const [showCategoryPicker, setShowCategoryPicker] = useState(false);
 
   // Get array of theme IDs
-  const songThemeIds = song.themeIds || ['christmas'];
+  const songThemeIds = song.themeIds;
 
   const handleDelete = async (e: React.MouseEvent) => {
     e.preventDefault();
@@ -71,8 +71,6 @@ const SongCard: React.FC<SongCardProps> = ({ song, onSelect, onDelete, onRename,
     let newThemeIds: ThemeId[];
     
     if (isSelected) {
-      // Don't allow removing the last category
-      if (songThemeIds.length <= 1) return;
       newThemeIds = songThemeIds.filter(id => id !== themeId);
     } else {
       newThemeIds = [...songThemeIds, themeId];
@@ -153,7 +151,7 @@ const SongCard: React.FC<SongCardProps> = ({ song, onSelect, onDelete, onRename,
       </div>
 
       {/* Category Badges - show all categories */}
-      <div className="flex flex-wrap gap-1.5 mb-4">
+      <div className="flex flex-wrap gap-1.5 mb-4 min-h-10">
         {songThemeIds.map(themeId => {
           const t = allThemes[themeId];
           if (!t) return null;
@@ -182,16 +180,14 @@ const SongCard: React.FC<SongCardProps> = ({ song, onSelect, onDelete, onRename,
           <div className="space-y-1">
             {selectableThemes.map(t => {
               const isChecked = songThemeIds.includes(t.id as ThemeId);
-              const isLastChecked = isChecked && songThemeIds.length === 1;
               return (
                 <button
                   key={t.id}
                   type="button"
                   onClick={(e) => handleCategoryToggle(e, t.id as ThemeId)}
-                  disabled={isLastChecked}
                   className={`w-full flex items-center gap-3 px-2 py-2 rounded-lg text-left text-sm transition-all ${
                     isDark ? 'hover:bg-white/10' : 'hover:bg-gray-100'
-                  } ${isLastChecked ? 'opacity-50 cursor-not-allowed' : ''}`}
+                  }`}
                 >
                   <div className={`w-5 h-5 rounded border-2 flex items-center justify-center transition-all ${
                     isChecked ? 'bg-purple-600 border-purple-600' : isDark ? 'border-gray-500' : 'border-gray-300'

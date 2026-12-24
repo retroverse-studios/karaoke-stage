@@ -10,9 +10,7 @@ export interface ThemeConfig {
   id: string;
   name: string;
   emoji: string;
-  primary: string; // Tailwind class
   primaryHex: string; // Hex for inline styles
-  accent: string;  // Tailwind class
   accentHex: string;
   bgGradient: string;
   particleType: ParticleType;
@@ -21,11 +19,8 @@ export interface ThemeConfig {
   terminology: {
     brand: string;
     tagline: string;
-    uploadTitle: string;
-    uploadSubtitle: string;
     emptyTitle: string;
     emptySubtitle: string;
-    buttonText: string;
   };
 }
 

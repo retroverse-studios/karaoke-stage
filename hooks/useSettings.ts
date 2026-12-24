@@ -13,7 +13,7 @@ const SETTINGS_KEY = 'karaoke_stage_settings_v1';
 const LEGACY_SETTINGS_KEY = 'mm_settings_v7';  // For migration
 
 const DEFAULT_SETTINGS: UserSettings = {
-  themeId: 'christmas',
+  themeId: 'classic',
   backingVolume: 80,
   darkMode: true,
   categoryDisplay: 'emoji',
@@ -89,7 +89,12 @@ export function useSettings(): UseSettingsReturn {
 
   // Persist settings to localStorage
   useEffect(() => {
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    try {
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    } catch (e) {
+      // Blocked or full storage: settings last for this visit only
+      console.warn('[Settings] Could not save:', e);
+    }
   }, [settings]);
 
   // Build allThemes including custom categories
@@ -101,9 +106,7 @@ export function useSettings(): UseSettingsReturn {
         id: cat.id,
         name: cat.name,
         emoji: cat.emoji,
-        primary: 'slate-500',
         primaryHex: cat.primaryHex,
-        accent: 'slate-400',
         accentHex: '#94a3b8',
         bgGradient: 'from-slate-950 via-slate-900/20 to-slate-950',
         particleType: cat.particleType,
@@ -112,11 +115,8 @@ export function useSettings(): UseSettingsReturn {
         terminology: {
           brand: cat.name,
           tagline: 'Custom Playlist',
-          uploadTitle: 'Add Songs',
-          uploadSubtitle: 'Build your playlist',
           emptyTitle: 'No Songs Yet',
-          emptySubtitle: 'Add some songs to this category!',
-          buttonText: 'Add Songs'
+          emptySubtitle: 'Add some songs to this category!'
         }
       };
     });

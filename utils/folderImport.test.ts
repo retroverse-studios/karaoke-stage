@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest';
-import { importSongPairs, SongPair, SaveOutcome } from './folderImport';
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { importSongPairs, pickAndScanFolder, SongPair, SaveOutcome } from './folderImport';
 import { isQuotaError } from './storageHealth';
 
 const pair = (name: string): SongPair => ({
@@ -41,6 +41,46 @@ describe('importSongPairs', () => {
     expect(r.stoppedForQuota).toBe(true);
     expect(r.skipped).toBe(3);
     expect(r.errors).toEqual([]);
+  });
+});
+
+describe('pickAndScanFolder', () => {
+  afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+  const file = (name: string, readable = true) => ({
+    kind: 'file', name,
+    getFile: async () => {
+      if (!readable) throw new DOMException('no', 'NotReadableError');
+      return new File(['x'], name);
+    },
+  });
+  const dir = (name: string, ...entries: unknown[]) => ({
+    kind: 'directory', name, async *values() { yield* entries; },
+  });
+  const lockedDir = (name: string) => ({
+    kind: 'directory', name,
+    // eslint-disable-next-line require-yield
+    async *values() { throw new DOMException('no', 'NotAllowedError'); },
+  });
+  const scan = (root: unknown) => {
+    vi.stubGlobal('window', { showDirectoryPicker: async () => root });
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    return pickAndScanFolder();
+  };
+
+  it('keeps going past files and folders it cannot read', async () => {
+    const r = await scan(dir('Karaoke',
+      file('Good.mp3'), file('Good.cdg'),
+      file('Bad.mp3', false), file('Bad.cdg'),
+      file('notes.txt', false),
+      lockedDir('Locked'),
+      dir('Adele', file('Hello.mp3'), file('Hello.lrc'))));
+    expect(r.pairs.map(p => p.name)).toEqual(['Good', 'Hello']);
+    expect(r.unreadable).toBe(2);
+  });
+
+  it('fails when the chosen folder itself cannot be read', async () => {
+    await expect(scan(lockedDir('Karaoke'))).rejects.toThrow('no');
   });
 });
 

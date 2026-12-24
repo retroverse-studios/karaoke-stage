@@ -34,6 +34,7 @@ const App: React.FC = () => {
   const {
     songs,
     isLoading,
+    loadError,
     currentSong,
     selectSong,
     clearCurrentSong,
@@ -62,7 +63,7 @@ const App: React.FC = () => {
       const songThemeIds = song.themeIds || [];
       const matchesTheme = settings.themeId === 'classic' || songThemeIds.includes(settings.themeId);
       return matchesSearch && matchesTheme;
-    });
+    }).sort((a, b) => a.title.localeCompare(b.title, undefined, { numeric: true, sensitivity: 'base' }));
   }, [searchTerm, songs, settings.themeId]);
 
   // Case-insensitive set of existing titles for duplicate detection during
@@ -86,9 +87,11 @@ const App: React.FC = () => {
     if (knownTitlesRef.current.has(titleKey)) {
       return 'duplicate';
     }
+    // With nothing suggested, use the category being browsed. "All Songs" is
+    // not a category, so from there the song stays uncategorized
     const themeIds: ThemeId[] = categories.length > 0
       ? categories
-      : [settings.themeId === 'classic' ? 'christmas' : settings.themeId];
+      : settings.themeId === 'classic' ? [] : [settings.themeId];
 
     await addSong({
       title: name,
@@ -103,8 +106,7 @@ const App: React.FC = () => {
   };
 
   // Settings updates that delete a custom category must also strip that id
-  // from every song (falling back to 'christmas' when it was the only one)
-  // and from the active theme, rather than leaving orphan references
+  // from every song and from the active theme, rather than leaving orphan references
   const handleUpdateSettings = useCallback((next: typeof settings) => {
     const removedIds = (settings.customCategories || [])
       .map(c => c.id)
@@ -115,7 +117,7 @@ const App: React.FC = () => {
       for (const song of songs) {
         if ((song.themeIds || []).includes(removedId as ThemeId)) {
           const kept = song.themeIds.filter(id => id !== removedId);
-          void changeSongCategories(song.id, kept.length > 0 ? kept : ['christmas']);
+          void changeSongCategories(song.id, kept);
         }
       }
       if (effective.themeId === removedId) {
@@ -233,8 +235,7 @@ const App: React.FC = () => {
             {/* Song grid */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
               {filteredSongs.map((song: SongMetadata) => {
-                const songThemeIds = song.themeIds || ['christmas'];
-                const primaryTheme = allThemes[songThemeIds[0]] || activeTheme;
+                const primaryTheme = allThemes[song.themeIds[0]] || activeTheme;
                 return (
                   <SongCard 
                     key={song.id} 
@@ -252,10 +253,31 @@ const App: React.FC = () => {
             </div>
 
             {/* Empty state */}
-            {filteredSongs.length === 0 && (
-              <div className={`text-center py-20 ${isDark ? 'opacity-40' : 'opacity-50'}`}>
+            {loadError ? (
+              <div role="alert" className="text-center py-20">
+                <p className="text-4xl mb-4">⚠️</p>
+                <p className="font-bold mb-2">Your library couldn't be opened</p>
+                <p className="mb-6 opacity-70">
+                  Your songs have not been deleted. The browser reported: {loadError}
+                </p>
+                <button
+                  onClick={() => window.location.reload()}
+                  className="px-6 py-2 rounded-xl font-bold text-white bg-purple-600 hover:bg-purple-500"
+                >
+                  Try Again
+                </button>
+              </div>
+            ) : filteredSongs.length === 0 && (
+              <div className={`text-center py-20 ${isDark ? 'opacity-60' : 'opacity-70'}`}>
                 <p className="text-4xl mb-4">📭</p>
-                <p>No songs found in this category.</p>
+                {searchTerm.trim() ? (
+                  <p>No songs match "{searchTerm.trim()}".</p>
+                ) : (
+                  <>
+                    <p className="font-bold mb-1">{activeTheme.terminology.emptyTitle}</p>
+                    <p>{activeTheme.terminology.emptySubtitle}</p>
+                  </>
+                )}
               </div>
             )}
           </div>
@@ -298,7 +320,6 @@ const App: React.FC = () => {
           settings={settings}
           onUpdateSettings={handleUpdateSettings}
           onClose={() => setShowSettings(false)}
-          allThemes={allThemes}
         />
       )}
 

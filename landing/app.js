@@ -5,9 +5,13 @@ const PLATFORM_LABEL = { mac: 'macOS', windows: 'Windows', linux: 'Linux' }
 
 // ---------- platform-aware download ----------
 
+// null on phones and tablets, which can't use the installers
 function detectPlatform() {
   const ua = navigator.userAgent.toLowerCase()
   const platform = (navigator.platform || '').toLowerCase()
+  // An iPad calls itself a Mac, but no Mac has a touch screen
+  const isIPad = platform.includes('mac') && navigator.maxTouchPoints > 1
+  if (/android|iphone|ipad|ipod/.test(ua) || isIPad) return null
   if (platform.includes('mac') || ua.includes('macintosh') || ua.includes('mac os')) return 'mac'
   if (platform.includes('win') || ua.includes('windows')) return 'windows'
   if (ua.includes('linux') || platform.includes('linux')) return 'linux'
@@ -33,7 +37,7 @@ async function loadRelease() {
 
 // Tauri asset conventions: .dmg (mac, aarch64/x64), -setup.exe / .msi (win), .AppImage / .deb (linux)
 function assetsFor(platform) {
-  if (!release) return { primary: null, alt: null }
+  if (!release || !platform) return { primary: null, alt: null }
   const find = (test) => release.assets.find((a) => test(a.name.toLowerCase())) || null
   if (platform === 'mac') {
     const arm = find((n) => n.includes('aarch64') && n.endsWith('.dmg'))
@@ -63,12 +67,12 @@ function render() {
       btn.textContent = btn === heroBtn ? 'Desktop app — coming soon' : 'Coming soon'
       btn.href = FALLBACK_URL
     } else {
-      btn.textContent = `Download for ${label}`
+      btn.textContent = label ? `Download for ${label}` : 'Desktop downloads'
       btn.href = primary ? primary.browser_download_url : FALLBACK_URL
     }
   }
 
-  version.textContent = release ? `${release.tag} · ${label}` : ' '
+  version.textContent = release ? [release.tag, label].filter(Boolean).join(' · ') : ' '
 
   if (selectedPlatform === 'mac' && alt) {
     altLink.hidden = false

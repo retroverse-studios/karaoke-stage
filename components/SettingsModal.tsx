@@ -1,6 +1,6 @@
 
 import React, { useState, useEffect } from 'react';
-import { UserSettings, CategoryDisplayMode, CustomCategory, ParticleType, ThemeConfig } from '../types';
+import { UserSettings, CategoryDisplayMode, CustomCategory, ParticleType } from '../types';
 import { THEMES } from '../constants';
 import { isStoragePersistent, requestPersistentStorage } from '../utils/storageHealth';
 import { showConfirm } from '../utils/dialogs';
@@ -9,7 +9,6 @@ interface SettingsModalProps {
   settings: UserSettings;
   onUpdateSettings: (settings: UserSettings) => void;
   onClose: () => void;
-  allThemes: Record<string, ThemeConfig>;
 }
 
 const EMOJI_OPTIONS = ['🎵', '🎶', '🎤', '🎸', '🎹', '🎺', '🥁', '🎻', '💿', '📀', '🎧', '🔊', '⭐', '💫', '✨', '🌟', '❤️', '💕', '💖', '🔥', '🌈', '🎀', '🎁', '🎊', '🎉', '👨', '👩', '👴', '👵', '👶', '🧒', '👦', '👧', '🍺', '🍷', '🥂', '🍾', '☀️', '🌙', '⚡', '💎'];
@@ -44,16 +43,19 @@ const COLOR_OPTIONS = [
   '#e11d48', // rose
 ];
 
-const SettingsModal: React.FC<SettingsModalProps> = ({ settings, onUpdateSettings, onClose, allThemes }) => {
+const BLANK_CATEGORY: CustomCategory = {
+  id: '',
+  name: '',
+  emoji: '🎵',
+  primaryHex: '#2563eb',
+  particleType: 'star'
+};
+
+const SettingsModal: React.FC<SettingsModalProps> = ({ settings, onUpdateSettings, onClose }) => {
   const [activeTab, setActiveTab] = useState<'general' | 'categories' | 'custom'>('general');
-  const [newCategory, setNewCategory] = useState<CustomCategory>({
-    id: '',
-    name: '',
-    emoji: '🎵',
-    primaryHex: '#2563eb',
-    particleType: 'star'
-  });
-  const [editingCategory, setEditingCategory] = useState<string | null>(null);
+  // The form's category: a new one while its id is empty, else the one being edited
+  const [newCategory, setNewCategory] = useState<CustomCategory>(BLANK_CATEGORY);
+  const isEditing = newCategory.id !== '';
   const [storagePersistent, setStoragePersistent] = useState<boolean | null>(null);
 
   useEffect(() => {
@@ -86,49 +88,29 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ settings, onUpdateSetting
     }
   };
 
-  const handleCreateCategory = () => {
-    if (!newCategory.name.trim()) return;
-    
-    const id = `custom-${Date.now()}`;
-    const category: CustomCategory = {
-      ...newCategory,
-      id,
-      name: newCategory.name.trim()
-    };
-    
-    const customCategories = settings.customCategories || [];
-    onUpdateSettings({ 
-      ...settings, 
-      customCategories: [...customCategories, category] 
+  const handleSaveCategory = () => {
+    const name = newCategory.name.trim();
+    if (!name) return;
+
+    const existing = settings.customCategories || [];
+    onUpdateSettings({
+      ...settings,
+      customCategories: isEditing
+        ? existing.map(c => c.id === newCategory.id ? { ...newCategory, name } : c)
+        : [...existing, { ...newCategory, id: `custom-${Date.now()}`, name }]
     });
-    
-    // Reset form
-    setNewCategory({
-      id: '',
-      name: '',
-      emoji: '🎵',
-      primaryHex: '#2563eb',
-      particleType: 'star'
-    });
+    setNewCategory(BLANK_CATEGORY);
   };
 
   const handleDeleteCustomCategory = async (id: string) => {
-    if (!await showConfirm('Delete this custom category? Songs in only this category will move to the Christmas category.', 'Delete')) return;
-    
+    if (!await showConfirm('Delete this custom category? Its songs stay in your library, under All Songs.', 'Delete')) return;
+
     const customCategories = settings.customCategories || [];
     onUpdateSettings({
       ...settings,
       customCategories: customCategories.filter(c => c.id !== id)
     });
-  };
-
-  const handleUpdateCustomCategory = (updated: CustomCategory) => {
-    const customCategories = settings.customCategories || [];
-    onUpdateSettings({
-      ...settings,
-      customCategories: customCategories.map(c => c.id === updated.id ? updated : c)
-    });
-    setEditingCategory(null);
+    if (newCategory.id === id) setNewCategory(BLANK_CATEGORY);
   };
 
   const builtInThemes = Object.values(THEMES).filter(t => t.id !== 'classic');
@@ -376,7 +358,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ settings, onUpdateSetting
               {/* Create New Category */}
               <div className={`p-4 rounded-xl ${settings.darkMode ? 'bg-white/5' : 'bg-gray-50'}`}>
                 <h3 className={`font-semibold mb-4 ${settings.darkMode ? 'text-white' : 'text-gray-900'}`}>
-                  Create New Category
+                  {isEditing ? 'Edit Category' : 'Create New Category'}
                 </h3>
                 
                 <div className="space-y-4">
@@ -474,12 +456,20 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ settings, onUpdateSetting
                       </span>
                     </div>
                     <button
-                      onClick={handleCreateCategory}
+                      onClick={handleSaveCategory}
                       disabled={!newCategory.name.trim()}
                       className="flex-1 py-2 bg-purple-600 hover:bg-purple-500 disabled:opacity-30 text-white font-semibold rounded-xl transition-all"
                     >
-                      Create Category
+                      {isEditing ? 'Save Changes' : 'Create Category'}
                     </button>
+                    {isEditing && (
+                      <button
+                        onClick={() => setNewCategory(BLANK_CATEGORY)}
+                        className={`px-4 py-2 font-semibold rounded-xl ${settings.darkMode ? 'bg-white/10 hover:bg-white/20 text-white' : 'bg-gray-200 hover:bg-gray-300 text-gray-700'}`}
+                      >
+                        Cancel
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>
@@ -513,7 +503,19 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ settings, onUpdateSetting
                           </div>
                         </div>
                         <button
+                          onClick={() => setNewCategory(cat)}
+                          aria-label={`Edit ${cat.name}`}
+                          title="Edit"
+                          className="p-2 text-blue-400 hover:text-blue-300 hover:bg-blue-500/20 rounded-lg transition-all"
+                        >
+                          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                          </svg>
+                        </button>
+                        <button
                           onClick={() => handleDeleteCustomCategory(cat.id)}
+                          aria-label={`Delete ${cat.name}`}
+                          title="Delete"
                           className="p-2 text-red-400 hover:text-red-300 hover:bg-red-500/20 rounded-lg transition-all"
                         >
                           <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">

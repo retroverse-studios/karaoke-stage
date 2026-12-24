@@ -34,13 +34,6 @@ const KaraokeStage: React.FC<KaraokeStageProps> = ({ song, settings, onExit, the
   const lastLyricsKeyRef = useRef('');
   const lastTimeUpdateRef = useRef(0);
 
-  // Apply the backing-track volume from settings
-  useEffect(() => {
-    if (audioRef.current) {
-      audioRef.current.volume = Math.min(1, Math.max(0, settings.backingVolume / 100));
-    }
-  }, [settings.backingVolume, isReady]);
-
   // Pitch detection hook
   const {
     pitch,
@@ -48,6 +41,7 @@ const KaraokeStage: React.FC<KaraokeStageProps> = ({ song, settings, onExit, the
     enableMic,
     disableMic,
     connectReferenceAudio,
+    setReferenceVolume,
     resetStats,
     onStreakConfetti,
   } = usePitchDetection();
@@ -90,10 +84,20 @@ const KaraokeStage: React.FC<KaraokeStageProps> = ({ song, settings, onExit, the
   useEffect(() => {
     const audio = audioRef.current;
     if (audio && isReady && pitch.micEnabled && !audioConnectedRef.current) {
-      connectReferenceAudio(audio);
-      audioConnectedRef.current = true;
+      audioConnectedRef.current = connectReferenceAudio(audio);
     }
   }, [isReady, pitch.micEnabled, connectReferenceAudio]);
+
+  // Apply the backing-track volume from settings. Once the song is routed
+  // through the pitch detector the volume is set after it, because a quiet
+  // backing track would otherwise be too faint to score against.
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    const volume = Math.min(1, Math.max(0, settings.backingVolume / 100));
+    audio.volume = audioConnectedRef.current ? 1 : volume;
+    setReferenceVolume(volume);
+  }, [settings.backingVolume, isReady, pitch.micEnabled, setReferenceVolume]);
 
   const renderFrame = useCallback((time: number) => {
     const renderer = rendererRef.current;
@@ -147,19 +151,18 @@ const KaraokeStage: React.FC<KaraokeStageProps> = ({ song, settings, onExit, the
     };
   }, [isPlaying, tick]);
 
-  const togglePlay = useCallback(() => {
-    if (audioRef.current) {
-      if (audioRef.current.paused) {
-        audioRef.current.play().then(() => setIsPlaying(true)).catch((e: Error) => {
-          console.error("Playback blocked", e);
-          setError("Interaction required. Click play to start!");
-        });
-      } else {
-        audioRef.current.pause();
-        setIsPlaying(false);
-      }
-    }
+  // isPlaying follows the audio element's own events, so it stays right when
+  // a media key or the system pauses the song. A refused play() needs no
+  // message: the "Tap to Start Show" prompt is still on screen, and a file
+  // that can't be played reports through onError.
+  const play = useCallback(() => {
+    audioRef.current?.play().catch((e: Error) => console.warn('Playback did not start', e));
   }, []);
+
+  const togglePlay = useCallback(() => {
+    if (audioRef.current?.paused) play();
+    else audioRef.current?.pause();
+  }, [play]);
 
   const seek = (time: number) => {
     const audio = audioRef.current;
@@ -184,10 +187,7 @@ const KaraokeStage: React.FC<KaraokeStageProps> = ({ song, settings, onExit, the
     resetStats();
     if (audioRef.current) {
       audioRef.current.currentTime = 0;
-      audioRef.current.play().then(() => setIsPlaying(true)).catch((e: Error) => {
-        console.error("Playback blocked", e);
-        setError("Interaction required. Click play to start!");
-      });
+      play();
     }
   };
 
@@ -268,6 +268,8 @@ const KaraokeStage: React.FC<KaraokeStageProps> = ({ song, settings, onExit, the
       <audio 
         ref={audioRef} 
         src={song.audioUrl} 
+        onPlay={() => setIsPlaying(true)}
+        onPause={() => setIsPlaying(false)}
         onEnded={handleSongEnd}
         onCanPlay={() => setIsReady(true)}
         onLoadedMetadata={(e: React.SyntheticEvent<HTMLAudioElement>) => setDuration(e.currentTarget.duration)}
@@ -384,7 +386,7 @@ const KaraokeStage: React.FC<KaraokeStageProps> = ({ song, settings, onExit, the
           {error && (
             <div className="absolute inset-0 bg-red-950/95 flex flex-col items-center justify-center text-white p-10 text-center">
               <p className="font-bold text-2xl mb-4">{error}</p>
-              <button onClick={() => window.location.reload()} className="bg-white text-red-950 px-8 py-3 rounded-full font-bold">Refresh Page</button>
+              <button onClick={(e) => { e.stopPropagation(); onExit(); }} className="bg-white text-red-950 px-8 py-3 rounded-full font-bold">Back to Library</button>
             </div>
           )}
         </div>

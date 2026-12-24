@@ -8,7 +8,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Song, ThemeId } from '../types';
 import { storage, SongMetadata } from '../services';
-import { detectFormat } from '../formats';
+import { detectFormat, readLyrics } from '../formats';
 import { showAlert } from '../utils/dialogs';
 
 export interface UseSongLibraryReturn {
@@ -16,6 +16,8 @@ export interface UseSongLibraryReturn {
   songs: SongMetadata[];
   /** Whether the library is loading */
   isLoading: boolean;
+  /** Why the library couldn't be opened, or null */
+  loadError: string | null;
   /** Currently playing song (full data) */
   currentSong: Song | null;
   /** Select a song for playback */
@@ -40,6 +42,7 @@ export interface UseSongLibraryReturn {
 export function useSongLibrary(): UseSongLibraryReturn {
   const [songs, setSongs] = useState<SongMetadata[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [currentSong, setCurrentSong] = useState<Song | null>(null);
 
   // Load library on mount
@@ -51,6 +54,7 @@ export function useSongLibrary(): UseSongLibraryReturn {
         setSongs(loadedSongs);
       } catch (err) {
         console.error("Failed to load library", err);
+        setLoadError(err instanceof Error ? err.message : String(err));
       } finally {
         setIsLoading(false);
       }
@@ -149,10 +153,7 @@ export function useSongLibrary(): UseSongLibraryReturn {
       throw new Error(`Unsupported lyrics file: ${data.lyricsFile.name}`);
     }
 
-    // CDG is binary; LRC is text
-    const lyricsData = format === 'cdg'
-      ? new Uint8Array(await data.lyricsFile.arrayBuffer())
-      : await data.lyricsFile.text();
+    const lyricsData = readLyrics(format, new Uint8Array(await data.lyricsFile.arrayBuffer()));
 
     const metadata = await storage.saveSong({
       title: data.title,
@@ -171,6 +172,7 @@ export function useSongLibrary(): UseSongLibraryReturn {
   return {
     songs,
     isLoading,
+    loadError,
     currentSong,
     selectSong,
     clearCurrentSong,

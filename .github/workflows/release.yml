@@ -14,7 +14,7 @@ jobs:
     uses: michael-borck/app-hq/.github/workflows/tauri-release.yml@main
     with:
       product-name: Karaoke Stage
-      preflight-command: npm run typecheck
+      preflight-command: npm run typecheck && npm test
       updater: false
     secrets:
       APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
