@@ -1580,7 +1580,7 @@ dependencies = [
 
 [[package]]
 name = "karaoke-stage"
-version = "1.0.2"
+version = "1.0.3"
 dependencies = [
  "tauri",
  "tauri-build",

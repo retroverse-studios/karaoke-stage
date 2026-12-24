@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { importSongPairs, pickAndScanFolder, SongPair, SaveOutcome } from './folderImport';
+import { importSongPairs, pickAndScanFolder, folderFromFiles, SongPair, SaveOutcome } from './folderImport';
 import { isQuotaError } from './storageHealth';
 
 const pair = (name: string): SongPair => ({
@@ -81,6 +81,34 @@ describe('pickAndScanFolder', () => {
 
   it('fails when the chosen folder itself cannot be read', async () => {
     await expect(scan(lockedDir('Karaoke'))).rejects.toThrow('no');
+  });
+});
+
+describe('folderFromFiles', () => {
+  const at = (path: string) => {
+    const f = new File(['x'], path.split('/').pop()!);
+    Object.defineProperty(f, 'webkitRelativePath', { value: path.includes('/') ? path : '' });
+    return f;
+  };
+  const scan = async (...paths: string[]) => {
+    vi.stubGlobal('window', { showDirectoryPicker: async () => folderFromFiles(paths.map(at)) });
+    const r = await pickAndScanFolder();
+    return { names: r.pairs.map(p => p.name), depthLimited: r.depthLimited };
+  };
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it('pairs within each folder, and names a lone generic file after its folder', async () => {
+    const r = await scan(
+      'Karaoke/Hello.mp3', 'Karaoke/Hello.lrc', 'Karaoke/._Hello.mp3', 'Karaoke/.trash/Old.mp3', 'Karaoke/.trash/Old.cdg',
+      'Karaoke/A/Split.mp3', 'Karaoke/B/Split.cdg',
+      'Karaoke/Disc/Silent Night/track01.mp3', 'Karaoke/Disc/Silent Night/track01.cdg');
+    expect(r.names).toEqual(['Hello', 'Silent Night']);
+    expect(r.depthLimited).toBe(false);
+  });
+
+  it('accepts files with no folder path, and reports folders that are too deep', async () => {
+    expect((await scan('Hello.mp3', 'Hello.cdg')).names).toEqual(['Hello']);
+    expect(await scan('K/1/2/3/4/5/6/x.mp3', 'K/1/2/3/4/5/6/x.cdg')).toEqual({ names: [], depthLimited: true });
   });
 });
 

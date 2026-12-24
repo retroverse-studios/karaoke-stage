@@ -9,7 +9,7 @@ export type SaveOutcome = 'added' | 'duplicate';
 // File System Access API (WICG) — not yet in TypeScript's DOM lib
 declare global {
   interface Window {
-    showDirectoryPicker?: (options?: { mode?: 'read' | 'readwrite' }) => Promise<FileSystemDirectoryHandle>;
+    showDirectoryPicker?: (options?: { mode?: 'read' | 'readwrite' }) => Promise<ScanFolder>;
   }
 }
 
@@ -43,10 +43,70 @@ export interface ImportResult {
 }
 
 /**
- * Check if File System Access API is supported
+ * Chrome and Edge open a folder with showDirectoryPicker. Safari, Firefox and
+ * the Mac app don't have it, but can choose a folder through a file input.
  */
 export function isFolderPickerSupported(): boolean {
-  return 'showDirectoryPicker' in window;
+  return 'showDirectoryPicker' in window || 'webkitdirectory' in HTMLInputElement.prototype;
+}
+
+/** The parts of a FileSystemDirectoryHandle that scanning uses */
+interface ScanFolder {
+  kind: 'directory';
+  name: string;
+  values(): AsyncIterable<ScanEntry> | Iterable<ScanEntry>;
+}
+type ScanEntry = ScanFolder | { kind: 'file'; name: string; getFile(): Promise<File> };
+
+/** Rebuild the chosen folder from a file input's flat list ("Folder/Sub/Song.mp3") */
+export function folderFromFiles(files: File[]): ScanFolder {
+  const makeFolder = (name: string) => {
+    const entries: ScanEntry[] = [];
+    return { kind: 'directory' as const, name, entries, values: () => entries };
+  };
+  const root = makeFolder('');
+  const folders = new Map([['', root]]);
+  for (const file of files) {
+    // The first part is the chosen folder itself. There is no path at all
+    // when the browser could only offer a choice of files
+    const parts = file.webkitRelativePath.split('/').slice(1, -1);
+    let parent = root;
+    let path = '';
+    for (const part of parts) {
+      path += `/${part}`;
+      let folder = folders.get(path);
+      if (!folder) {
+        folder = makeFolder(part);
+        folders.set(path, folder);
+        parent.entries.push(folder);
+      }
+      parent = folder;
+    }
+    parent.entries.push({ kind: 'file', name: file.name, getFile: async () => file });
+  }
+  return root;
+}
+
+/** Choose a folder with a file input. Rejects with AbortError on cancel, as showDirectoryPicker does */
+function pickFolderWithInput(): Promise<ScanFolder> {
+  return new Promise((resolve, reject) => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.multiple = true;
+    input.webkitdirectory = true;
+    input.hidden = true;
+    input.addEventListener('change', () => {
+      input.remove();
+      resolve(folderFromFiles(Array.from(input.files ?? [])));
+    });
+    input.addEventListener('cancel', () => {
+      input.remove();
+      reject(new DOMException('No folder was chosen', 'AbortError'));
+    });
+    // WebKit can drop an input that isn't in the page before it answers
+    document.body.append(input);
+    input.click();
+  });
 }
 
 /**
@@ -64,7 +124,7 @@ interface ScanState {
 }
 
 async function scanDirectory(
-  dirHandle: FileSystemDirectoryHandle,
+  dirHandle: ScanFolder,
   pairs: SongPair[],
   state: ScanState,
   onProgress?: (state: ScanState) => void,
@@ -73,11 +133,11 @@ async function scanDirectory(
   const mp3Files: Map<string, File> = new Map();
   const cdgFiles: Map<string, File> = new Map();
   const lrcFiles: Map<string, File> = new Map();
-  const subdirs: FileSystemDirectoryHandle[] = [];
+  const subdirs: ScanFolder[] = [];
 
   // First pass: collect files and subdirectories. One that can't be read is
   // counted and passed over, so it doesn't cost the user the whole import
-  const entries: FileSystemHandle[] = [];
+  const entries: ScanEntry[] = [];
   try {
     for await (const entry of dirHandle.values()) entries.push(entry);
   } catch (err) {
@@ -99,13 +159,13 @@ async function scanDirectory(
         : null;
       if (!files) continue;
       try {
-        files.set(nameLower.replace(/\.[^/.]+$/, ''), await (entry as FileSystemFileHandle).getFile());
+        files.set(nameLower.replace(/\.[^/.]+$/, ''), await entry.getFile());
       } catch (err) {
         console.warn(`Couldn't read ${entry.name}`, err);
         state.unreadable++;
       }
-    } else if (entry.kind === 'directory') {
-      subdirs.push(entry as FileSystemDirectoryHandle);
+    } else {
+      subdirs.push(entry);
     }
   }
 
@@ -153,14 +213,10 @@ async function scanDirectory(
 export async function pickAndScanFolder(
   onProgress?: (progress: ImportProgress) => void
 ): Promise<{ pairs: SongPair[]; depthLimited: boolean; unreadable: number }> {
-  if (!window.showDirectoryPicker) {
-    throw new Error('Folder picker not supported in this browser. Please use Chrome or Edge.');
-  }
-
   // Show folder picker
-  const dirHandle = await window.showDirectoryPicker({
-    mode: 'read'
-  });
+  const dirHandle = window.showDirectoryPicker
+    ? await window.showDirectoryPicker({ mode: 'read' })
+    : await pickFolderWithInput();
 
   const pairs: SongPair[] = [];
   

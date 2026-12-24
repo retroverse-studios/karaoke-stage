@@ -46,4 +46,5 @@ Flows worth driving:
 - To check offline use, stop the server and reload; the library and playback must still work.
 - `/favicon.ico` 404s — known, benign; ignore that console error.
 - Mic/pitch flows need `--use-fake-ui-for-media-stream --use-fake-device-for-media-stream` Chrome args to grant a fake mic headlessly.
+- The Mac app runs on WebKit, not Chrome. Check anything that touches files, dialogs or storage in a `WKWebView` too (a small Swift program works). Give it a persistent `WKWebsiteDataStore`: WebKit won't save songs in a private one. Songs only advance while the window is visible.
 - The repo lives on an exFAT volume: `._*` AppleDouble files appear everywhere; they're gitignored, ignore them.

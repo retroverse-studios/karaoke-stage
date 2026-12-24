@@ -115,11 +115,6 @@ const UploadModal: React.FC<UploadModalProps> = ({
   };
 
   const handleFolderImport = async () => {
-    if (!isFolderPickerSupported()) {
-      void showAlert('Folder import is not supported in this browser. Please use Chrome or Edge.');
-      return;
-    }
-
     setFolderImportResult(null);
     
     try {
@@ -267,9 +262,9 @@ const UploadModal: React.FC<UploadModalProps> = ({
 
           <button
             onClick={handleFolderImport}
-            disabled={!!folderImportProgress}
+            disabled={!!folderImportProgress || !isFolderPickerSupported()}
             className={`w-full py-3 rounded-xl font-bold transition-all ${
-              folderImportProgress 
+              folderImportProgress || !isFolderPickerSupported()
                 ? 'bg-purple-600/50 text-white/50 cursor-not-allowed' 
                 : 'bg-purple-600 hover:bg-purple-500 text-white'
             }`}
@@ -279,7 +274,7 @@ const UploadModal: React.FC<UploadModalProps> = ({
           
           {!isFolderPickerSupported() && (
             <p className="text-xs text-yellow-500 mt-2 text-center">
-              Folder import requires Chrome or Edge browser
+              This browser can't open folders. Add songs one at a time below.
             </p>
           )}
         </div>

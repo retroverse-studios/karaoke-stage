@@ -21,7 +21,7 @@ A modern, themed karaoke player supporting CDG+MP3 and LRC formats. Built with R
 ### Prerequisites
 
 - Node.js 20.19+ or 22.12+
-- A modern browser (Chrome or Edge recommended for folder import feature)
+- A modern browser
 
 ### Installation
 
@@ -58,7 +58,7 @@ npm test            # unit tests (vitest)
 ### Adding Songs
 
 1. Click **"Add Song"** button
-2. **Folder Import** (Chrome/Edge): Click "Select Folder" to import multiple songs at once
+2. **Folder Import**: Click "Select Folder" to import multiple songs at once
 3. **Single Upload**: Select an MP3 and a CDG or LRC file, enter a title, and choose categories
 
 ### Supported Formats
@@ -116,7 +116,7 @@ Click the gear icon to access:
 - **IndexedDB** - Client-side storage for songs
 - **Web Audio API** - Microphone capture and pitch detection
 - **cdgraphics** - CDG file parsing and rendering
-- **File System Access API** - Folder import (Chrome/Edge)
+- **File System Access API** - Folder import in Chrome and Edge; elsewhere a folder file input
 
 ## Project Structure
 
@@ -179,7 +179,7 @@ docker compose up -d
 ```
 
 Images are published to `ghcr.io/retroverse-studios/karaoke-stage` (amd64 + arm64) by
-`.github/workflows/docker.yml`. Note: microphone scoring and folder import need a secure
+`.github/workflows/docker.yml`. Note: microphone scoring needs a secure
 context, and so does opening offline — they work on `localhost`, but LAN devices over plain HTTP get playback only.
 Front it with an HTTPS reverse proxy (Caddy, Traefik) to enable them everywhere.
 
@@ -200,16 +200,15 @@ On an exFAT/external volume, set `CARGO_TARGET_DIR` to an internal disk first �
 `._*` metadata files inside `target/` break the build (the `desktop:*` scripts clean the
 source tree automatically).
 
-Known desktop caveats: on macOS the WebView is WebKit, so folder import
-(`showDirectoryPicker`) is unavailable — use single-song upload; Windows (WebView2) has
-full feature parity with Chrome.
+On macOS the WebView is WebKit, which has no `showDirectoryPicker`, so folder import there
+uses a file input that accepts folders.
 
 ## Browser Support
 
 | Feature | Chrome | Edge | Firefox | Safari |
 |---------|--------|------|---------|--------|
 | Core playback | Yes | Yes | Yes | Yes |
-| Folder import | Yes | Yes | No | No |
+| Folder import | Yes | Yes | Yes | Yes |
 | Singing score (mic) | Yes | Yes | Yes | Yes |
 
 ## Who made this, and how
