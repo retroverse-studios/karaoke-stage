@@ -70,6 +70,18 @@ npm test            # unit tests (vitest)
 
 Both files must have the same base name (e.g., `song.mp3` and `song.cdg`). When a folder contains both a `.cdg` and an `.lrc` for the same song, CDG wins.
 
+Songs are titled from the file name, without a zero-padded track number (`Song - 01.mp3` becomes "Song"). The folder name is used only when the file name says nothing, as in `Jingle Bells/track01.mp3`.
+
+### Making Christmas Carols
+
+`tools/make_carols.py` makes seven Christmas songs, each an MP3 with syllable-timed LRC lyrics, from the songbook of [Two Voices](https://github.com/retroverse-studios/two-voices). It needs Python with numpy, ffmpeg, and a copy of Two Voices next to this folder:
+
+```bash
+python3 tools/make_carols.py    # writes to songs/christmas/, which git ignores
+```
+
+Import that folder with **Add Song → Select Folder**. `CREDITS.txt` in the folder says where each tune and its words come from. "We Wish You a Merry Christmas" may still be in copyright in the United States until the end of 2030, so check before you share it.
+
 ### Singing Score
 
 Click **"Enable Mic"** in the player to turn on pitch detection. The app compares your pitch to the backing track (autocorrelation-based detection), shows a live meter, and presents a score summary when the song ends. Microphone audio never leaves the browser.
@@ -112,6 +124,7 @@ Click the gear icon to access:
 karaoke-stage/
 ├── components/
 │   ├── Atmosphere.tsx     # Falling particle effects + confetti bursts
+│   ├── DialogHost.tsx     # In-app messages and confirmations
 │   ├── ErrorBoundary.tsx  # Crash containment for library/player
 │   ├── KaraokeStage.tsx   # Main karaoke player
 │   ├── PitchMeter.tsx     # Live pitch match meter
@@ -133,8 +146,14 @@ karaoke-stage/
 │   └── IndexedDBStorage.ts  # IndexedDB implementation
 ├── utils/
 │   ├── categoryMatcher.ts # Keyword-based categorization (+ tests)
-│   ├── folderImport.ts    # Folder scanning logic
-│   └── pitchDetection.ts  # Autocorrelation pitch detection (+ tests)
+│   ├── dialogs.ts         # Queue behind DialogHost (+ tests)
+│   ├── folderImport.ts    # Folder scanning logic (+ tests)
+│   ├── pitchDetection.ts  # Autocorrelation pitch detection (+ tests)
+│   ├── songTitle.ts       # Song titles from file names (+ tests)
+│   ├── storageHealth.ts   # Full-disk detection, persistent storage
+│   └── streak.ts          # Singing streak counter (+ tests)
+├── tools/
+│   └── make_carols.py     # Makes the Christmas songs
 ├── App.tsx                # Main app component
 ├── constants.tsx          # Theme definitions
 ├── types.ts               # TypeScript types
@@ -190,9 +209,11 @@ full feature parity with Chrome.
 | Folder import | Yes | Yes | No | No |
 | Singing score (mic) | Yes | Yes | Yes | Yes |
 
-## How it is made
+## Who made this, and how
 
-Michael Borck had the idea for Karaoke Stage and directs the work. Generative AI models were used all through its development, for brainstorming, for trying out versions, and for writing most of the code and text. He reviews and approves what is published.
+Michael Borck had the idea for Karaoke Stage and directs the work. Generative AI models wrote most of the code and text, and he reviews, edits and approves what is published. [`AI-USE.md`](AI-USE.md) says which parts the models made, what they did not make, and how the work is checked.
+
+More of what he makes this way is at [2600.retroverse.studio](https://2600.retroverse.studio/) and [worlds.retroverse.studio](https://worlds.retroverse.studio/), and he wrote about the method in [*Design the Game, Direct the AI*](https://michael-borck.github.io/design-the-game-direct-ai/).
 
 ## License
 

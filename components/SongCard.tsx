@@ -2,6 +2,7 @@
 import React, { useState } from 'react';
 import { ThemeConfig, ThemeId } from '../types';
 import { SongMetadata } from '../services';
+import { showConfirm } from '../utils/dialogs';
 
 interface SongCardProps {
   song: SongMetadata;
@@ -24,11 +25,11 @@ const SongCard: React.FC<SongCardProps> = ({ song, onSelect, onDelete, onRename,
   // Get array of theme IDs
   const songThemeIds = song.themeIds || ['christmas'];
 
-  const handleDelete = (e: React.MouseEvent) => {
+  const handleDelete = async (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation(); 
     
-    if (window.confirm(`Delete "${song.title}"?`)) {
+    if (await showConfirm(`Delete "${song.title}"?`, 'Delete')) {
       onDelete(song.id);
     }
   };

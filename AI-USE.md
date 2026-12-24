@@ -1,0 +1,41 @@
+# How AI was used to make Karaoke Stage
+
+Some people would rather not use software made with AI. This page is here so they can decide with the facts in front of them. It is updated when a new kind of work starts.
+
+## What generative AI models did
+
+- **Code:** wrote most of the app: the library and its storage in the browser, the player, the reading of LRC lyrics, the microphone pitch detection and scoring, the themes and the settings. Also the desktop app's shell, the Docker image, and the workflows that build and publish them.
+- **Tests:** wrote the automated tests.
+- **Audits:** looked for bugs in the finished app, reported them ([`AUDIT.md`](AUDIT.md) is the report of October 2026), and fixed the ones Michael chose.
+- **Look:** designed the screens, the falling snow and confetti, and the landing page, and put together the app's icon.
+- **Text:** drafted the README, the landing page, the words in the app and this page.
+- **Christmas songs:** wrote [`tools/make_carols.py`](tools/make_carols.py), which makes the backing tracks and times the words. The program builds every sound from sine waves and noise, by fixed rules; no AI model makes the audio. The songs themselves are not in this repository.
+
+More than one model was used.
+
+## What I did
+
+I had the idea for Karaoke Stage and direct the work. I decide what goes in, and which of the models' proposals and fixes to keep. The carols were my idea too: they use the songbook of another of my projects, [Two Voices](https://github.com/retroverse-studios/two-voices). I review, edit and approve what is published.
+
+Michael Borck
+
+## What AI did not make
+
+- [cdgraphics](https://www.npmjs.com/package/cdgraphics), which reads and draws CDG files, was written by other people, and so were [React](https://react.dev/), [Vite](https://vite.dev/), [Tailwind CSS](https://tailwindcss.com/) and [Tauri](https://tauri.app/), which the app is built with.
+- The CD+Graphics and LRC formats are the work of others, long before this app.
+- The typefaces are Quicksand and Mountains of Christmas, by their own designers, under the SIL Open Font License.
+- The carols' tunes and words are by their composers and writers, or traditional. Two Voices lists each one in its [`SOURCES.md`](https://github.com/retroverse-studios/two-voices/blob/main/SOURCES.md). The exception is the words of *Deck the Den*, which generative AI models wrote.
+
+## How the work is checked
+
+- I check the app by using it. I do not review the code line by line; the automated checks below do that job.
+- `npm test` runs 65 tests. They cover the reading of LRC files, pitch detection and scoring, streaks, song titles, folder import, category matching, and the app's messages.
+- `npm run typecheck` checks the code's types. The web site is published only if this and the tests pass.
+- Before version 1.0.2, a program drove the built app in Chrome: adding, playing and deleting songs, scoring with a recorded tone in place of a microphone, and measuring that the player fits six window sizes.
+- For the carols, the app's own pitch detector was run over each finished track and compared with the tune as written. It heard the right note at least 97% of the time in every song.
+
+Mistakes may remain. If you find one, please [open an issue](https://github.com/retroverse-studios/karaoke-stage/issues) or send a pull request.
+
+## The project history
+
+Some commits carry a co-author line for the model that helped. The earliest, and some later ones, do not. Treat the whole of Karaoke Stage as made with AI help.

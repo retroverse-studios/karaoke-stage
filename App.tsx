@@ -11,6 +11,7 @@ import KaraokeStage from './components/KaraokeStage';
 import SettingsModal from './components/SettingsModal';
 import UploadModal from './components/UploadModal';
 import ErrorBoundary from './components/ErrorBoundary';
+import DialogHost from './components/DialogHost';
 import { ThemeId, ThemeConfig } from './types';
 import { SongMetadata } from './services';
 import { useSettings } from './hooks/useSettings';
@@ -300,6 +301,8 @@ const App: React.FC = () => {
           allThemes={allThemes}
         />
       )}
+
+      <DialogHost isDark={isDark} />
     </div>
   );
 };

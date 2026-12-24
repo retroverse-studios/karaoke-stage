@@ -72,6 +72,7 @@ const Atmosphere = forwardRef<AtmosphereRef, AtmosphereProps>(({ type }, ref) =>
 
   // Confetti burst animation
   const triggerConfettiBurst = useCallback(() => {
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
     const confettiEmojis = ['🎊', '🎉', '✨', '⭐', '💫', '🌟', '🎵', '🎶', '🔥'];
     const centerX = window.innerWidth / 2;
     const centerY = window.innerHeight / 2;
@@ -120,6 +121,7 @@ const Atmosphere = forwardRef<AtmosphereRef, AtmosphereProps>(({ type }, ref) =>
   }));
 
   return (
+    <>
     <div className="fixed inset-0 pointer-events-none overflow-hidden z-0">
       {/* Background particles */}
       {particles.map(p => (
@@ -140,8 +142,11 @@ const Atmosphere = forwardRef<AtmosphereRef, AtmosphereProps>(({ type }, ref) =>
           {p.content}
         </div>
       ))}
-      
-      {/* Burst particles (confetti on streak) */}
+    </div>
+
+    {/* Burst particles (confetti on streak): a layer of their own, above the
+        full-screen player and below the modals */}
+    <div className="fixed inset-0 pointer-events-none overflow-hidden z-[300]">
       {burstParticles.map(p => (
         <div
           key={p.id}
@@ -154,13 +159,13 @@ const Atmosphere = forwardRef<AtmosphereRef, AtmosphereProps>(({ type }, ref) =>
             opacity: p.opacity,
             transform: 'translate(-50%, -50%)',
             transition: 'none',
-            zIndex: 1000,
           }}
         >
           {p.content}
         </div>
       ))}
     </div>
+    </>
   );
 });
 

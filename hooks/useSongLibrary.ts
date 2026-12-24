@@ -9,6 +9,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { Song, ThemeId } from '../types';
 import { storage, SongMetadata } from '../services';
 import { detectFormat } from '../formats';
+import { showAlert } from '../utils/dialogs';
 
 export interface UseSongLibraryReturn {
   /** All songs in the library (metadata only) */
@@ -63,11 +64,11 @@ export function useSongLibrary(): UseSongLibraryReturn {
       if (fullSong) {
         setCurrentSong(fullSong);
       } else {
-        alert("Failed to load song data");
+        void showAlert("Failed to load song data");
       }
     } catch (err) {
       console.error("Failed to load song for playback", err);
-      alert("Failed to load song data");
+      void showAlert("Failed to load song data");
     }
   }, []);
 
@@ -86,7 +87,7 @@ export function useSongLibrary(): UseSongLibraryReturn {
     try {
       setSongs(await storage.getAllSongs());
     } catch { /* keep current UI state if even the reload fails */ }
-    alert(`Couldn't ${action}. Storage may be full or unavailable — your library was reloaded from disk.`);
+    void showAlert(`Couldn't ${action}. Storage may be full or unavailable — your library was reloaded from disk.`);
   }, []);
 
   const deleteSong = useCallback(async (id: string) => {

@@ -7,6 +7,7 @@
 
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { detectPitch, calculatePitchMatch, getPitchDirection } from '../utils/pitchDetection';
+import { StreakCounter } from '../utils/streak';
 
 export interface PitchState {
   /** Singer's current frequency in Hz */
@@ -17,7 +18,7 @@ export interface PitchState {
   matchScore: number;
   /** Direction: -1 (flat), 0 (on pitch), 1 (sharp) */
   direction: number;
-  /** Current streak of good notes */
+  /** Current streak of good notes (see StreakCounter) */
   streak: number;
   /** Is microphone enabled */
   micEnabled: boolean;
@@ -85,14 +86,15 @@ export function usePitchDetection(): UsePitchDetectionReturn {
   const refSourceRef = useRef<MediaElementAudioSourceNode | null>(null);
   const animationFrameRef = useRef<number | null>(null);
   const streakConfettiCallbackRef = useRef<(() => void) | null>(null);
-  const lastStreakConfettiRef = useRef<number>(0);
   // Streak lives in a ref because the analysis loop closure is created once
   // (from enableMic) and would otherwise read a stale pitch.streak forever
-  const streakRef = useRef<number>(0);
+  const streakRef = useRef(new StreakCounter());
   // Guards against a rapid second click while getUserMedia is in flight,
   // which would leak a stream and stack a second analysis loop
   const enablingMicRef = useRef(false);
-  const bestStreakRef = useRef<number>(0);
+  // Bumped by disableMic, so a permission prompt answered after the player
+  // has closed can't switch the microphone on with nothing left to stop it
+  const micRequestRef = useRef(0);
   // Per-frame sample counts, flushed to React state at a lower rate
   const statsAccumRef = useRef({ total: 0, inTune: 0 });
   const frameCounterRef = useRef(0);
@@ -112,8 +114,10 @@ export function usePitchDetection(): UsePitchDetectionReturn {
   const enableMic = useCallback(async () => {
     if (enablingMicRef.current || micStreamRef.current) return;
     enablingMicRef.current = true;
+    const request = ++micRequestRef.current;
+    let stream: MediaStream | null = null;
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ 
+      stream = await navigator.mediaDevices.getUserMedia({ 
         audio: {
           echoCancellation: true,
           noiseSuppression: true,
@@ -121,6 +125,10 @@ export function usePitchDetection(): UsePitchDetectionReturn {
         } 
       });
       
+      if (request !== micRequestRef.current) {
+        stream.getTracks().forEach(track => track.stop());
+        return;
+      }
       micStreamRef.current = stream;
 
       const audioContext = getAudioContext();
@@ -128,6 +136,8 @@ export function usePitchDetection(): UsePitchDetectionReturn {
       // browser's autoplay policy started in the suspended state
       if (audioContext.state === 'suspended') {
         await audioContext.resume();
+        // disableMic has already stopped the stream
+        if (request !== micRequestRef.current) return;
       }
       const source = audioContext.createMediaStreamSource(stream);
       const analyser = audioContext.createAnalyser();
@@ -143,6 +153,10 @@ export function usePitchDetection(): UsePitchDetectionReturn {
       // Start the analysis loop
       startAnalysisLoop();
     } catch (err) {
+      // Never keep a stream that isn't being listened to
+      stream?.getTracks().forEach(track => track.stop());
+      if (request !== micRequestRef.current) return;
+      micStreamRef.current = null;
       console.error('Failed to access microphone:', err);
       setPitch(prev => ({ 
         ...prev, 
@@ -155,6 +169,7 @@ export function usePitchDetection(): UsePitchDetectionReturn {
 
   // Disable microphone
   const disableMic = useCallback(() => {
+    micRequestRef.current++;
     if (micStreamRef.current) {
       micStreamRef.current.getTracks().forEach(track => track.stop());
       micStreamRef.current = null;
@@ -210,7 +225,11 @@ export function usePitchDetection(): UsePitchDetectionReturn {
 
   // Analysis loop
   const startAnalysisLoop = useCallback(() => {
+    let lastFrameTime = performance.now();
     const analyze = () => {
+      const now = performance.now();
+      const elapsedMs = now - lastFrameTime;
+      lastFrameTime = now;
       const micAnalyser = micAnalyserRef.current;
       const refAnalyser = refAnalyserRef.current;
       const audioContext = audioContextRef.current;
@@ -249,17 +268,10 @@ export function usePitchDetection(): UsePitchDetectionReturn {
       }
       
       const isInTune = matchScore >= IN_TUNE_THRESHOLD;
-      const newStreak = isInTune ? streakRef.current + 1 : 0;
-      streakRef.current = newStreak;
-      if (newStreak > bestStreakRef.current) {
-        bestStreakRef.current = newStreak;
-      }
-
-      // Check for confetti trigger
-      if (newStreak > 0 &&
-          newStreak % STREAK_THRESHOLD_FOR_CONFETTI === 0 &&
-          newStreak !== lastStreakConfettiRef.current) {
-        lastStreakConfettiRef.current = newStreak;
+      const streak = streakRef.current;
+      const frame = !singerPitch || !referencePitch ? 'quiet' : isInTune ? 'hit' : 'miss';
+      const noteCompleted = streak.update(frame, elapsedMs);
+      if (noteCompleted && streak.notes % STREAK_THRESHOLD_FOR_CONFETTI === 0) {
         streakConfettiCallbackRef.current?.();
       }
 
@@ -280,7 +292,7 @@ export function usePitchDetection(): UsePitchDetectionReturn {
           referencePitch,
           matchScore,
           direction,
-          streak: newStreak,
+          streak: streak.notes,
         }));
 
         const acc = statsAccumRef.current;
@@ -293,7 +305,7 @@ export function usePitchDetection(): UsePitchDetectionReturn {
               totalSamples: newTotal,
               inTuneSamples: newInTune,
               percentage: Math.round((newInTune / newTotal) * 100),
-              bestStreak: Math.max(prev.bestStreak, bestStreakRef.current),
+              bestStreak: streak.best,
             };
           });
         }
@@ -314,9 +326,7 @@ export function usePitchDetection(): UsePitchDetectionReturn {
       bestStreak: 0,
     });
     setPitch(prev => ({ ...prev, streak: 0 }));
-    lastStreakConfettiRef.current = 0;
-    streakRef.current = 0;
-    bestStreakRef.current = 0;
+    streakRef.current.reset();
     statsAccumRef.current = { total: 0, inTune: 0 };
   }, []);
 

@@ -203,24 +203,25 @@ const KaraokeStage: React.FC<KaraokeStageProps> = ({ song, settings, onExit, the
   const renderLyricsDisplay = () => {
     if (!lyrics) {
       return (
-        <div className="flex items-center justify-center h-full text-gray-500 text-2xl">
+        <div className="flex items-center justify-center h-full text-gray-500 text-[clamp(1rem,3cqw,1.5rem)]">
           Waiting for lyrics...
         </div>
       );
     }
 
     return (
-      <div className="flex flex-col items-center justify-center h-full px-8 text-center space-y-6">
+      <div className="flex flex-col items-center justify-center h-full px-8 text-center space-y-[clamp(0.5rem,2.5cqw,1.5rem)]">
         {/* Previous line (dimmed) */}
         {lyrics.previousLine && (
-          <p className="text-2xl text-gray-500 opacity-50 transition-all">
+          <p className="text-[clamp(0.875rem,2.8cqw,1.5rem)] leading-tight text-gray-500 opacity-50 transition-all">
             {lyrics.previousLine}
           </p>
         )}
         
         {/* Current line (highlighted) */}
         <p 
-          className="text-4xl md:text-5xl font-bold text-white transition-all"
+          data-testid="current-lyric"
+          className="text-[clamp(1.25rem,5.5cqw,3rem)] leading-tight font-bold text-white transition-all"
           style={{ 
             textShadow: `0 0 30px ${theme.primaryHex}, 0 0 60px ${theme.primaryHex}40`
           }}
@@ -243,7 +244,7 @@ const KaraokeStage: React.FC<KaraokeStageProps> = ({ song, settings, onExit, the
         
         {/* Next line (preview) */}
         {lyrics.nextLine && (
-          <p className="text-xl text-gray-400 opacity-70 transition-all">
+          <p className="text-[clamp(0.875rem,2.5cqw,1.25rem)] leading-tight text-gray-400 opacity-70 transition-all">
             {lyrics.nextLine}
           </p>
         )}
@@ -328,7 +329,10 @@ const KaraokeStage: React.FC<KaraokeStageProps> = ({ song, settings, onExit, the
       )}
 
       {/* Main content area */}
-      <div className="flex-1 flex flex-col items-center justify-center relative z-10">
+      <div className="flex-1 min-h-0 flex flex-col items-center justify-center relative z-10">
+        {/* A size container, so the screen can be as large as fits both the
+            width and the height left over by the controls */}
+        <div className="flex-1 min-h-0 w-full flex items-center justify-center [container-type:size]">
         <div
           onClick={togglePlay}
           role="button"
@@ -340,7 +344,8 @@ const KaraokeStage: React.FC<KaraokeStageProps> = ({ song, settings, onExit, the
               togglePlay();
             }
           }}
-          className="relative w-full max-w-5xl aspect-[300/216] bg-slate-900 rounded-3xl shadow-[0_0_80px_rgba(0,0,0,0.9)] border-4 border-slate-800 overflow-hidden cursor-pointer group"
+          style={{ width: 'min(100%, 64rem, calc(100cqh * 300 / 216))' }}
+          className="@container relative w-full aspect-[300/216] bg-slate-900 rounded-3xl shadow-[0_0_80px_rgba(0,0,0,0.9)] border-4 border-slate-800 overflow-hidden cursor-pointer group"
         >
           {/* Graphics display (CDG) */}
           {isGraphics && (
@@ -372,7 +377,7 @@ const KaraokeStage: React.FC<KaraokeStageProps> = ({ song, settings, onExit, the
               <div className="w-24 h-24 rounded-full flex items-center justify-center shadow-2xl transition-all group-hover:scale-110" style={{ backgroundColor: theme.primaryHex }}>
                 <svg className="w-12 h-12 translate-x-1" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clipRule="evenodd"></path></svg>
               </div>
-              <p className="mt-8 font-bold text-xl tracking-widest uppercase bg-black/60 px-10 py-4 rounded-full border border-white/10">Tap to Start Show</p>
+              <p className="mt-[clamp(0.75rem,3cqw,2rem)] font-bold text-[clamp(0.875rem,2.5cqw,1.25rem)] tracking-widest uppercase bg-black/60 px-[4cqw] py-[1.5cqw] rounded-full border border-white/10">Tap to Start Show</p>
             </div>
           )}
 
@@ -383,10 +388,11 @@ const KaraokeStage: React.FC<KaraokeStageProps> = ({ song, settings, onExit, the
             </div>
           )}
         </div>
+        </div>
 
         {/* Pitch Meter - below the video */}
         {pitch.micEnabled && (
-          <div className="w-full max-w-md mt-6">
+          <div className="w-full max-w-md mt-6 short:mt-2 shrink-0">
             <PitchMeter
               matchScore={pitch.matchScore}
               direction={pitch.direction}
@@ -400,8 +406,8 @@ const KaraokeStage: React.FC<KaraokeStageProps> = ({ song, settings, onExit, the
       </div>
 
       {/* Controls */}
-      <div className="max-w-4xl w-full mx-auto mt-6 bg-slate-900/90 backdrop-blur-3xl p-6 rounded-[2.5rem] border border-white/10 shadow-2xl relative z-30">
-        <div className="flex items-center space-x-6 mb-4 px-2">
+      <div className="max-w-4xl w-full mx-auto mt-6 short:mt-3 shrink-0 bg-slate-900/90 backdrop-blur-3xl p-6 short:px-6 short:py-3 rounded-[2.5rem] border border-white/10 shadow-2xl relative z-30">
+        <div className="flex items-center space-x-6 mb-4 short:mb-1 px-2">
           <span className="text-[10px] font-mono text-gray-500 w-12 text-right">{Math.floor(currentTime / 60)}:{(Math.floor(currentTime % 60)).toString().padStart(2, '0')}</span>
           <div
             className="flex-1 h-3 bg-black/60 rounded-full overflow-hidden cursor-pointer"
@@ -430,8 +436,8 @@ const KaraokeStage: React.FC<KaraokeStageProps> = ({ song, settings, onExit, the
              <svg className="w-10 h-10" fill="currentColor" viewBox="0 0 20 20"><path d="M8.445 14.832A1 1 0 0010 14V6a1 1 0 00-1.555-.832l-6 4a1 1 0 000 1.664l6 4zM16.445 14.832A1 1 0 0018 14V6a1 1 0 00-1.555-.832l-6 4a1 1 0 000 1.664l6 4z"></path></svg>
           </button>
           
-          <button onClick={togglePlay} className="w-24 h-24 rounded-full flex items-center justify-center text-white transition-all transform hover:scale-110 active:scale-95 shadow-2xl" style={{ backgroundColor: theme.primaryHex }}>
-             {isPlaying ? <svg className="w-12 h-12" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zM7 8a1 1 0 012 0v4a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v4a1 1 0 102 0V8a1 1 0 00-1-1z" clipRule="evenodd"></path></svg> : <svg className="w-12 h-12 translate-x-1" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clipRule="evenodd"></path></svg>}
+          <button onClick={togglePlay} aria-label={isPlaying ? 'Pause song' : 'Play song'} className="w-24 h-24 short:w-14 short:h-14 rounded-full flex items-center justify-center text-white transition-all transform hover:scale-110 active:scale-95 shadow-2xl" style={{ backgroundColor: theme.primaryHex }}>
+             {isPlaying ? <svg className="w-12 h-12 short:w-8 short:h-8" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zM7 8a1 1 0 012 0v4a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v4a1 1 0 102 0V8a1 1 0 00-1-1z" clipRule="evenodd"></path></svg> : <svg className="w-12 h-12 short:w-8 short:h-8 translate-x-0.5" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clipRule="evenodd"></path></svg>}
           </button>
 
           <button onClick={() => seek(currentTime + 10)} className="text-gray-400 hover:text-white transition-all transform hover:scale-125">
@@ -441,7 +447,7 @@ const KaraokeStage: React.FC<KaraokeStageProps> = ({ song, settings, onExit, the
 
         {/* Live score display when mic is enabled */}
         {pitch.micEnabled && stats.totalSamples > 0 && (
-          <div className="text-center mt-4 text-sm text-gray-400">
+          <div className="text-center mt-4 short:mt-1 text-sm text-gray-400">
             Current Score: <span className="text-white font-bold">{stats.percentage}%</span>
             {stats.bestStreak > 5 && (
               <span className="ml-4">Best Streak: <span className="text-yellow-400 font-bold">{stats.bestStreak}</span> 🔥</span>

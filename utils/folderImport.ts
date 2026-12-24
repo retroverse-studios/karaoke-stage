@@ -1,6 +1,7 @@
 import { ThemeId } from '../types';
 import { matchCategories } from './categoryMatcher';
 import { isQuotaError } from './storageHealth';
+import { songTitleFromFile } from './songTitle';
 
 /** Outcome of saving one song: added, or skipped because the title exists. Real failures throw. */
 export type SaveOutcome = 'added' | 'duplicate';
@@ -13,7 +14,7 @@ declare global {
 }
 
 export interface SongPair {
-  name: string;        // Song name (from folder or file name)
+  name: string;        // Song name (see songTitleFromFile)
   mp3File: File;
   lyricsFile: File;    // .cdg or .lrc
   suggestedCategories: ThemeId[];
@@ -106,12 +107,12 @@ async function scanDirectory(
   }
 
   for (const { mp3File, lyricsFile } of found) {
-    // A subfolder holding a single pair is usually named after the song;
-    // a folder with many pairs is an album — keep per-file names there
-    const songName = depth > 0 && found.length === 1
-      ? dirHandle.name
-      : mp3File.name.replace(/\.[^/.]+$/, '');
-    const cleanName = songName.replace(/ - \d+$/, '').trim();
+    // A subfolder holding a single pair may be named after the song, which
+    // helps when the file itself is called something like track01.mp3
+    const cleanName = songTitleFromFile(
+      mp3File.name,
+      depth > 0 && found.length === 1 ? dirHandle.name : undefined
+    );
 
     pairs.push({
       name: cleanName,

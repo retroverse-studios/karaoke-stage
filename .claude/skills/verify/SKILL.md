@@ -30,18 +30,18 @@ python3 -c "open('test song.cdg','wb').write(bytes(96*300))"   # all-zero CDG = 
 printf '[offset:+200]\n[00:00.50]First line\n[00:02.00]<00:02.00>Se<00:02.40>cond\n' > "test song.lrc"
 ```
 
-LRC songs render lyrics in `p.text-4xl` (segments as spans; highlighted ones have
+LRC songs render lyrics in `[data-testid=current-lyric]` (segments as spans; highlighted ones have
 `opacity-100`); the card label reads `MP3+LRC Pair`.
 
 Flows worth driving:
 - Library load → "Add Song" button visible (Tailwind check: its computed border-radius should be 16px).
 - Upload modal → set both `input[type=file]`, title auto-fills, "Add to Collection" → card appears **without page reload** (set `window.__marker` before, check after).
 - Click card → stage → "Tap to Start Show" → clock (`span.font-mono`) advances.
-- Delete card → accept the `window.confirm` dialog (register `page.on('dialog', d => d.accept())`).
+- Delete card → press "Delete" in the in-app dialog (`dialog[open]`; the app uses no `window.confirm`/`alert`).
 
 ## Gotchas
 
-- External requests should be Google Fonts only; anything else (esp. cdn.tailwindcss.com) is a regression.
+- There should be no external requests (fonts are self-hosted); any is a regression.
 - `/favicon.ico` 404s — known, benign; ignore that console error.
 - Mic/pitch flows need `--use-fake-ui-for-media-stream --use-fake-device-for-media-stream` Chrome args to grant a fake mic headlessly.
 - The repo lives on an exFAT volume: `._*` AppleDouble files appear everywhere; they're gitignored, ignore them.

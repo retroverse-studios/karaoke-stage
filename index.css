@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Laptop screens and the default desktop window: tighten the player controls */
+@custom-variant short (@media (max-height: 950px));
+
 /* Self-hosted fonts (Quicksand + Mountains of Christmas, SIL OFL) so the app
    makes no third-party requests */
 @font-face {

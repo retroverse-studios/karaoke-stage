@@ -8,6 +8,8 @@ import React, { useState, useRef, useEffect } from 'react';
 import { ThemeId, ThemeConfig } from '../types';
 import { pickAndScanFolder, importSongPairs, isFolderPickerSupported, ImportProgress, ImportResult, SaveOutcome } from '../utils/folderImport';
 import { isQuotaError, QUOTA_MESSAGE } from '../utils/storageHealth';
+import { showAlert } from '../utils/dialogs';
+import { songTitleFromFile } from '../utils/songTitle';
 
 interface UploadModalProps {
   isOpen: boolean;
@@ -70,8 +72,7 @@ const UploadModal: React.FC<UploadModalProps> = ({
       setStagedFiles(prev => ({ ...prev, [type]: file }));
       // Auto-fill title from audio filename if not already set
       if (type === 'audio' && !uploadTitle) {
-        const autoTitle = file.name.replace(/\.[^/.]+$/, "").replace(/ - \d+$/, "");
-        setUploadTitle(autoTitle);
+        setUploadTitle(songTitleFromFile(file.name));
       }
     }
   };
@@ -79,13 +80,13 @@ const UploadModal: React.FC<UploadModalProps> = ({
   const handleFileUpload = async () => {
     const { audio, lyrics } = stagedFiles;
     if (!audio || !lyrics) {
-      alert("Missing files!");
+      void showAlert("Missing files!");
       return;
     }
 
     setIsProcessing(true);
     try {
-      const title = uploadTitle.trim() || audio.name.replace(/\.[^/.]+$/, "").replace(/ - \d+$/, "");
+      const title = uploadTitle.trim() || songTitleFromFile(audio.name);
       const themeIds = uploadCategories.length > 0
         ? uploadCategories
         : [currentThemeId === 'classic' ? 'christmas' : currentThemeId];
@@ -100,12 +101,12 @@ const UploadModal: React.FC<UploadModalProps> = ({
         setIsProcessing(false);
         handleClose();
       } else {
-        alert(`"${title}" is already in your library. Change the title to add it as a separate song.`);
+        void showAlert(`"${title}" is already in your library. Change the title to add it as a separate song.`);
         setIsProcessing(false);
       }
     } catch (err) {
       console.error('Failed to save song', err);
-      alert(isQuotaError(err)
+      void showAlert(isQuotaError(err)
         ? QUOTA_MESSAGE
         : `Couldn't save the song: ${err instanceof Error ? err.message : String(err)}`);
       setIsProcessing(false);
@@ -114,7 +115,7 @@ const UploadModal: React.FC<UploadModalProps> = ({
 
   const handleFolderImport = async () => {
     if (!isFolderPickerSupported()) {
-      alert('Folder import is not supported in this browser. Please use Chrome or Edge.');
+      void showAlert('Folder import is not supported in this browser. Please use Chrome or Edge.');
       return;
     }
 
@@ -126,11 +127,11 @@ const UploadModal: React.FC<UploadModalProps> = ({
         setFolderImportProgress(progress);
       });
       if (depthLimited) {
-        alert('Note: folders nested deeper than 5 levels were not scanned. Import those folders directly to include their songs.');
+        await showAlert('Note: folders nested deeper than 5 levels were not scanned. Import those folders directly to include their songs.');
       }
 
       if (pairs.length === 0) {
-        alert('No MP3+CDG or MP3+LRC pairs found in the selected folder.');
+        void showAlert('No MP3+CDG or MP3+LRC pairs found in the selected folder.');
         setFolderImportProgress(null);
         return;
       }
@@ -149,7 +150,7 @@ const UploadModal: React.FC<UploadModalProps> = ({
         return;
       }
       console.error("Folder import failed", err);
-      alert(`Folder import failed: ${err.message}`);
+      void showAlert(`Folder import failed: ${err.message}`);
       setFolderImportProgress(null);
     }
   };

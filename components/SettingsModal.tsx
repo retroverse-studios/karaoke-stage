@@ -3,6 +3,7 @@ import React, { useState, useEffect } from 'react';
 import { UserSettings, CategoryDisplayMode, CustomCategory, ParticleType, ThemeConfig } from '../types';
 import { THEMES } from '../constants';
 import { isStoragePersistent, requestPersistentStorage } from '../utils/storageHealth';
+import { showConfirm } from '../utils/dialogs';
 
 interface SettingsModalProps {
   settings: UserSettings;
@@ -111,8 +112,8 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ settings, onUpdateSetting
     });
   };
 
-  const handleDeleteCustomCategory = (id: string) => {
-    if (!confirm('Delete this custom category? Songs in only this category will move to the Christmas category.')) return;
+  const handleDeleteCustomCategory = async (id: string) => {
+    if (!await showConfirm('Delete this custom category? Songs in only this category will move to the Christmas category.', 'Delete')) return;
     
     const customCategories = settings.customCategories || [];
     onUpdateSettings({
