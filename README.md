@@ -10,7 +10,7 @@ A modern, themed karaoke player supporting CDG+MP3 and LRC formats. Built with R
 - **Singing Score** - Optional microphone pitch detection compares your singing to the backing track in real time, with a live pitch meter, streak confetti, and an end-of-song score
 - **Themed Categories** - Organize songs by occasion: Christmas, Easter, Birthday, Halloween, Romance, Kids, Neon Party, and more
 - **Custom Categories** - Create your own categories with custom names, emojis, colors, and particle effects
-- **Bulk Import** - Import entire folders of karaoke files with automatic MP3+CDG/LRC pair detection
+- **Bulk Import** - Import entire folders or ZIP files of karaoke songs with automatic MP3+CDG/LRC pair detection
 - **Auto-Categorization** - Smart keyword matching automatically suggests categories based on song titles
 - **Dark/Light Mode** - Toggle between dark and light themes
 - **Works Offline** - Songs are stored on your device (IndexedDB), and after the first visit the web app opens with no internet. Install it from the browser's menu to run it in its own window
@@ -59,7 +59,8 @@ npm test            # unit tests (vitest)
 
 1. Click **"Add Song"** button
 2. **Folder Import**: Click "Select Folder" to import multiple songs at once
-3. **Single Upload**: Select an MP3 and a CDG or LRC file, enter a title, and choose categories
+3. **ZIP Import**: Click "Select ZIP" and choose one or more ZIP files, such as the karaoke packs [VoxSplit](https://github.com/michael-borck/voxsplit) makes from an ordinary song. Safari may unzip a download by itself; use "Select Folder" for that
+4. **Single Upload**: Select an MP3 and a CDG or LRC file, enter a title, and choose categories
 
 ### Supported Formats
 
@@ -70,7 +71,7 @@ npm test            # unit tests (vitest)
 
 Both files must have the same base name (e.g., `song.mp3` and `song.cdg`). When a folder contains both a `.cdg` and an `.lrc` for the same song, CDG wins.
 
-Songs are titled from the file name, without a zero-padded track number (`Song - 01.mp3` becomes "Song"). The folder name is used only when the file name says nothing, as in `Jingle Bells/track01.mp3`.
+Songs are titled from the file name, without a zero-padded track number (`Song - 01.mp3` becomes "Song"). The folder or ZIP name is used only when the file name says nothing, as in `Jingle Bells/track01.mp3`.
 
 ### Making Christmas Carols
 
@@ -131,7 +132,7 @@ karaoke-stage/
 │   ├── SettingsModal.tsx  # Settings UI
 │   ├── SingingSummary.tsx # End-of-song score modal
 │   ├── SongCard.tsx       # Song list item
-│   └── UploadModal.tsx    # Single upload + folder import UI
+│   └── UploadModal.tsx    # Single upload + folder and ZIP import UI
 ├── formats/
 │   ├── types.ts           # Renderer interfaces
 │   ├── CdgRenderer.ts     # CDG format support
@@ -153,7 +154,8 @@ karaoke-stage/
 │   ├── pitchDetection.ts  # Autocorrelation pitch detection (+ tests)
 │   ├── songTitle.ts       # Song titles from file names (+ tests)
 │   ├── storageHealth.ts   # Full-disk detection, persistent storage
-│   └── streak.ts          # Singing streak counter (+ tests)
+│   ├── streak.ts          # Singing streak counter (+ tests)
+│   └── zip.ts             # Reads ZIP files (+ tests)
 ├── tools/
 │   └── make_carols.py     # Makes the Christmas songs
 ├── App.tsx                # Main app component
@@ -208,7 +210,7 @@ uses a file input that accepts folders.
 | Feature | Chrome | Edge | Firefox | Safari |
 |---------|--------|------|---------|--------|
 | Core playback | Yes | Yes | Yes | Yes |
-| Folder import | Yes | Yes | Yes | Yes |
+| Folder and ZIP import | Yes | Yes | Yes | Yes |
 | Singing score (mic) | Yes | Yes | Yes | Yes |
 
 ## Who made this, and how

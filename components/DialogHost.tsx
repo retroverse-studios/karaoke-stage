@@ -44,7 +44,7 @@ const DialogHost: React.FC<{ isDark: boolean }> = ({ isDark }) => {
         isDark ? 'bg-slate-900 border-white/10 text-white' : 'bg-white border-gray-200 text-gray-900'
       }`}
     >
-      <p className="mb-6 break-words">{message}</p>
+      <p className="mb-6 break-words whitespace-pre-line">{message}</p>
       <div className="flex justify-end gap-3">
         {confirmLabel && (
           <button

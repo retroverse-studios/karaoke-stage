@@ -2,6 +2,7 @@ import { ThemeId } from '../types';
 import { matchCategories } from './categoryMatcher';
 import { isQuotaError } from './storageHealth';
 import { songTitleFromFile } from './songTitle';
+import { listZip } from './zip';
 
 /** Outcome of saving one song: added, or skipped because the title exists. Real failures throw. */
 export type SaveOutcome = 'added' | 'duplicate';
@@ -58,50 +59,69 @@ interface ScanFolder {
 }
 type ScanEntry = ScanFolder | { kind: 'file'; name: string; getFile(): Promise<File> };
 
-/** Rebuild the chosen folder from a file input's flat list ("Folder/Sub/Song.mp3") */
-export function folderFromFiles(files: File[]): ScanFolder {
+/** Build a folder from a flat list of files, each with the folders it sits in */
+function buildFolder(
+  name: string,
+  files: { folders: string[]; name: string; getFile(): Promise<File> }[]
+): ScanFolder {
   const makeFolder = (name: string) => {
     const entries: ScanEntry[] = [];
     return { kind: 'directory' as const, name, entries, values: () => entries };
   };
-  const root = makeFolder('');
-  const folders = new Map([['', root]]);
+  const root = makeFolder(name);
+  const made = new Map([['', root]]);
   for (const file of files) {
-    // The first part is the chosen folder itself. There is no path at all
-    // when the browser could only offer a choice of files
-    const parts = file.webkitRelativePath.split('/').slice(1, -1);
     let parent = root;
     let path = '';
-    for (const part of parts) {
+    for (const part of file.folders) {
       path += `/${part}`;
-      let folder = folders.get(path);
+      let folder = made.get(path);
       if (!folder) {
         folder = makeFolder(part);
-        folders.set(path, folder);
+        made.set(path, folder);
         parent.entries.push(folder);
       }
       parent = folder;
     }
-    parent.entries.push({ kind: 'file', name: file.name, getFile: async () => file });
+    parent.entries.push({ kind: 'file', name: file.name, getFile: file.getFile });
   }
   return root;
 }
 
-/** Choose a folder with a file input. Rejects with AbortError on cancel, as showDirectoryPicker does */
-function pickFolderWithInput(): Promise<ScanFolder> {
+/** Rebuild the chosen folder from a file input's flat list ("Folder/Sub/Song.mp3") */
+export function folderFromFiles(files: File[]): ScanFolder {
+  return buildFolder('', files.map(file => ({
+    // The first part is the chosen folder itself. There is no path at all
+    // when the browser could only offer a choice of files
+    folders: file.webkitRelativePath.split('/').slice(1, -1),
+    name: file.name,
+    getFile: async () => file
+  })));
+}
+
+/** Open a ZIP as a folder with the ZIP's name, so a lone "track01.mp3" is titled after the ZIP */
+async function folderFromZip(zip: File): Promise<ScanFolder> {
+  const entries = await listZip(zip, path => /\.(mp3|cdg|lrc)$/i.test(path));
+  return buildFolder(zip.name.replace(/\.zip$/i, ''), entries.map(entry => {
+    const folders = entry.path.split('/').filter(Boolean);
+    const name = folders.pop()!;
+    const type = /\.mp3$/i.test(name) ? 'audio/mpeg' : '';
+    return { folders, name, getFile: async () => new File([await entry.read()], name, { type }) };
+  }));
+}
+
+/** Ask for files. Rejects with AbortError on cancel, as showDirectoryPicker does */
+function pickFiles(options: { webkitdirectory?: boolean; accept?: string }): Promise<File[]> {
   return new Promise((resolve, reject) => {
     const input = document.createElement('input');
-    input.type = 'file';
-    input.multiple = true;
-    input.webkitdirectory = true;
-    input.hidden = true;
+    Object.assign(input, options, { type: 'file', multiple: true, hidden: true });
     input.addEventListener('change', () => {
       input.remove();
-      resolve(folderFromFiles(Array.from(input.files ?? [])));
+      resolve(Array.from(input.files ?? []));
     });
     input.addEventListener('cancel', () => {
       input.remove();
-      reject(new DOMException('No folder was chosen', 'AbortError'));
+      reject(new DOMException('Nothing was chosen', 'AbortError'));
     });
     // WebKit can drop an input that isn't in the page before it answers
     document.body.append(input);
@@ -207,38 +227,67 @@ async function scanDirectory(
   }
 }
 
+export interface ScanResult {
+  pairs: SongPair[];
+  depthLimited: boolean;
+  unreadable: number;
+}
+
 /**
  * Open folder picker and scan for karaoke files
  */
 export async function pickAndScanFolder(
   onProgress?: (progress: ImportProgress) => void
-): Promise<{ pairs: SongPair[]; depthLimited: boolean; unreadable: number }> {
-  // Show folder picker
-  const dirHandle = window.showDirectoryPicker
+): Promise<ScanResult> {
+  const folder = window.showDirectoryPicker
     ? await window.showDirectoryPicker({ mode: 'read' })
-    : await pickFolderWithInput();
+    : folderFromFiles(await pickFiles({ webkitdirectory: true }));
+  return scanForPairs(folder, onProgress);
+}
 
+/**
+ * Choose one or more ZIP files and scan them for karaoke files
+ */
+export async function pickAndScanZips(
+  onProgress?: (progress: ImportProgress) => void
+): Promise<ScanResult & { failedZips: string[] }> {
+  return scanZips(await pickFiles({ accept: '.zip,application/zip' }), onProgress);
+}
+
+/** Scan ZIPs for karaoke files. One that can't be opened is reported, and the rest still scanned */
+export async function scanZips(
+  zips: File[],
+  onProgress?: (progress: ImportProgress) => void
+): Promise<ScanResult & { failedZips: string[] }> {
+  const folders: ScanFolder[] = [];
+  const failedZips: string[] = [];
+  for (const zip of zips) {
+    try {
+      folders.push(await folderFromZip(zip));
+    } catch (err) {
+      console.warn(`Couldn't open ${zip.name}`, err);
+      failedZips.push(`${zip.name}: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+  const result = await scanForPairs({ kind: 'directory', name: '', values: () => folders }, onProgress);
+  return { ...result, failedZips };
+}
+
+async function scanForPairs(
+  folder: ScanFolder,
+  onProgress?: (progress: ImportProgress) => void
+): Promise<ScanResult> {
   const pairs: SongPair[] = [];
-  
-  onProgress?.({
+  const state: ScanState = { scanned: 0, found: 0, depthLimited: false, unreadable: 0 };
+  const report = (s: ScanState) => onProgress?.({
     phase: 'scanning',
-    scanned: 0,
-    found: 0,
+    scanned: s.scanned,
+    found: s.found,
     imported: 0,
     total: 0
   });
-
-  const state: ScanState = { scanned: 0, found: 0, depthLimited: false, unreadable: 0 };
-  await scanDirectory(dirHandle, pairs, state, (s) => {
-    onProgress?.({
-      phase: 'scanning',
-      scanned: s.scanned,
-      found: s.found,
-      imported: 0,
-      total: 0
-    });
-  });
-
+  report(state);
+  await scanDirectory(folder, pairs, state, report);
   return { pairs, depthLimited: state.depthLimited, unreadable: state.unreadable };
 }
 

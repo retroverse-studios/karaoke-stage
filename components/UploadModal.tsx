@@ -1,12 +1,12 @@
 /**
  * UploadModal Component
  * 
- * Modal for uploading songs - supports both folder import and single file upload.
+ * Modal for uploading songs - supports folder, ZIP and single file upload.
  */
 
 import React, { useState, useRef, useEffect } from 'react';
 import { ThemeId, ThemeConfig } from '../types';
-import { pickAndScanFolder, importSongPairs, isFolderPickerSupported, ImportProgress, ImportResult, SaveOutcome } from '../utils/folderImport';
+import { pickAndScanFolder, pickAndScanZips, importSongPairs, isFolderPickerSupported, ImportProgress, ImportResult, SaveOutcome } from '../utils/folderImport';
 import { isQuotaError, QUOTA_MESSAGE } from '../utils/storageHealth';
 import { showAlert } from '../utils/dialogs';
 import { songTitleFromFile } from '../utils/songTitle';
@@ -36,8 +36,8 @@ const UploadModal: React.FC<UploadModalProps> = ({
   // null until the user picks: then the category being browsed applies
   const [uploadCategories, setUploadCategories] = useState<ThemeId[] | null>(null);
   
-  const [folderImportProgress, setFolderImportProgress] = useState<ImportProgress | null>(null);
-  const [folderImportResult, setFolderImportResult] = useState<ImportResult | null>(null);
+  const [importProgress, setImportProgress] = useState<ImportProgress | null>(null);
+  const [importResult, setImportResult] = useState<ImportResult | null>(null);
 
   const audioFileRef = useRef<HTMLInputElement>(null);
   const lyricsFileRef = useRef<HTMLInputElement>(null);
@@ -46,8 +46,8 @@ const UploadModal: React.FC<UploadModalProps> = ({
     setUploadTitle('');
     setUploadCategories(null);
     setStagedFiles({});
-    setFolderImportProgress(null);
-    setFolderImportResult(null);
+    setImportProgress(null);
+    setImportResult(null);
     onClose();
   };
 
@@ -114,14 +114,18 @@ const UploadModal: React.FC<UploadModalProps> = ({
     }
   };
 
-  const handleFolderImport = async () => {
-    setFolderImportResult(null);
-    
+  const handleBulkImport = async (source: 'folder' | 'ZIP') => {
+    setImportResult(null);
+
     try {
-      // Step 1: Scan folder for mp3+cdg pairs
-      const { pairs, depthLimited, unreadable } = await pickAndScanFolder((progress) => {
-        setFolderImportProgress(progress);
-      });
+      // Step 1: Scan for mp3+cdg/lrc pairs
+      const { pairs, depthLimited, unreadable, failedZips } = source === 'ZIP'
+        ? await pickAndScanZips(setImportProgress)
+        : { ...await pickAndScanFolder(setImportProgress), failedZips: [] };
+      if (failedZips.length > 0) {
+        const more = failedZips.length - 5;
+        await showAlert(`Couldn't open:\n${failedZips.slice(0, 5).join('\n')}${more > 0 ? `\nand ${more} more` : ''}`);
+      }
       if (depthLimited) {
         await showAlert('Note: folders nested deeper than 5 levels were not scanned. Import those folders directly to include their songs.');
       }
@@ -131,27 +135,28 @@ const UploadModal: React.FC<UploadModalProps> = ({
       }
 
       if (pairs.length === 0) {
-        void showAlert('No MP3+CDG or MP3+LRC pairs found in the selected folder.');
-        setFolderImportProgress(null);
+        // A ZIP that wouldn't open has already been explained
+        if (failedZips.length === 0) {
+          void showAlert(`No MP3+CDG or MP3+LRC pairs found in the selected ${source}.`);
+        }
+        setImportProgress(null);
         return;
       }
 
       // Step 2: Import the pairs
-      const result = await importSongPairs(pairs, onBulkImport, (progress) => {
-        setFolderImportProgress(progress);
-      });
+      const result = await importSongPairs(pairs, onBulkImport, setImportProgress);
 
-      setFolderImportResult(result);
-      setFolderImportProgress(null);
+      setImportResult(result);
+      setImportProgress(null);
     } catch (err: any) {
-      // User cancelled folder picker
+      // User cancelled the picker
       if (err.name === 'AbortError') {
-        setFolderImportProgress(null);
+        setImportProgress(null);
         return;
       }
-      console.error("Folder import failed", err);
-      void showAlert(`Folder import failed: ${err.message}`);
-      setFolderImportProgress(null);
+      console.error("Import failed", err);
+      void showAlert(`Import failed: ${err.message}`);
+      setImportProgress(null);
     }
   };
 
@@ -183,45 +188,45 @@ const UploadModal: React.FC<UploadModalProps> = ({
           Add Songs
         </h2>
         
-        {/* Folder Import Section */}
+        {/* Folder and ZIP Import Section */}
         <div className={`p-4 rounded-2xl border mb-6 ${
           isDark ? 'bg-purple-900/20 border-purple-500/30' : 'bg-purple-50 border-purple-200'
         }`}>
           <div className="flex items-center gap-3 mb-3">
-            <div className="w-10 h-10 rounded-xl bg-purple-600 flex items-center justify-center">
+            <div className="w-10 h-10 shrink-0 rounded-xl bg-purple-600 flex items-center justify-center">
               <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
               </svg>
             </div>
             <div>
               <h3 className={`font-bold ${isDark ? 'text-white' : 'text-gray-900'}`}>
-                Import from Folder
+                Import a Folder or ZIP
               </h3>
               <p className={`text-xs ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>
-                Scan a folder for MP3+CDG/LRC pairs
+                Finds every MP3 with a matching CDG or LRC file
               </p>
             </div>
           </div>
           
           {/* Progress indicator */}
-          {folderImportProgress && (
+          {importProgress && (
             <div className="mb-3">
               <div className={`text-sm mb-2 ${isDark ? 'text-gray-300' : 'text-gray-600'}`}>
-                {folderImportProgress.phase === 'scanning' && `Scanning... Found ${folderImportProgress.found} songs`}
-                {folderImportProgress.phase === 'importing' && `Importing ${folderImportProgress.imported + 1} of ${folderImportProgress.total}...`}
-                {folderImportProgress.phase === 'done' && 'Done!'}
+                {importProgress.phase === 'scanning' && `Scanning... Found ${importProgress.found} songs`}
+                {importProgress.phase === 'importing' && `Importing ${importProgress.imported + 1} of ${importProgress.total}...`}
+                {importProgress.phase === 'done' && 'Done!'}
               </div>
-              {folderImportProgress.currentFile && (
+              {importProgress.currentFile && (
                 <div className={`text-xs truncate ${isDark ? 'text-gray-500' : 'text-gray-400'}`}>
-                  {folderImportProgress.currentFile}
+                  {importProgress.currentFile}
                 </div>
               )}
               <div className={`h-2 rounded-full mt-2 overflow-hidden ${isDark ? 'bg-white/10' : 'bg-gray-200'}`}>
                 <div 
                   className="h-full bg-purple-600 transition-all duration-300"
                   style={{ 
-                    width: folderImportProgress.total > 0 
-                      ? `${(folderImportProgress.imported / folderImportProgress.total) * 100}%` 
+                    width: importProgress.total > 0
+                      ? `${(importProgress.imported / importProgress.total) * 100}%`
                       : '0%' 
                   }}
                 />
@@ -230,29 +235,29 @@ const UploadModal: React.FC<UploadModalProps> = ({
           )}
 
           {/* Import result summary */}
-          {folderImportResult && (
+          {importResult && (
             <div className={`p-3 rounded-xl mb-3 ${isDark ? 'bg-green-900/30' : 'bg-green-100'}`}>
               <div className={`font-semibold mb-1 ${isDark ? 'text-green-400' : 'text-green-700'}`}>
-                {folderImportResult.stoppedForQuota ? 'Import Stopped' : 'Import Complete!'}
+                {importResult.stoppedForQuota ? 'Import Stopped' : 'Import Complete!'}
               </div>
               <div className={`text-sm space-y-1 ${isDark ? 'text-green-300/80' : 'text-green-600'}`}>
-                <div>{folderImportResult.imported} songs imported</div>
+                <div>{importResult.imported} songs imported</div>
                 <div>
-                  {folderImportResult.categorized} auto-categorized, {folderImportResult.uncategorized}{' '}
+                  {importResult.categorized} auto-categorized, {importResult.uncategorized}{' '}
                   {currentThemeId === 'classic' ? 'without a category (see All Songs)' : `added to ${activeTheme.name}`}
                 </div>
-                {folderImportResult.duplicates > 0 && (
-                  <div className="text-yellow-500">{folderImportResult.duplicates} already in your library (skipped)</div>
+                {importResult.duplicates > 0 && (
+                  <div className="text-yellow-500">{importResult.duplicates} already in your library (skipped)</div>
                 )}
-                {folderImportResult.stoppedForQuota && (
+                {importResult.stoppedForQuota && (
                   <div className="text-red-400 font-semibold">{QUOTA_MESSAGE}</div>
                 )}
-                {folderImportResult.errors.length > 0 && (
+                {importResult.errors.length > 0 && (
                   <div className="text-red-400">
-                    {folderImportResult.errors.length} couldn't be saved:
+                    {importResult.errors.length} couldn't be saved:
                     <ul className="list-disc ml-5 text-xs">
-                      {folderImportResult.errors.slice(0, 5).map((e, i) => <li key={i} className="break-words">{e}</li>)}
-                      {folderImportResult.errors.length > 5 && <li>and {folderImportResult.errors.length - 5} more</li>}
+                      {importResult.errors.slice(0, 5).map((e, i) => <li key={i} className="break-words">{e}</li>)}
+                      {importResult.errors.length > 5 && <li>and {importResult.errors.length - 5} more</li>}
                     </ul>
                   </div>
                 )}
@@ -260,21 +265,31 @@ const UploadModal: React.FC<UploadModalProps> = ({
             </div>
           )}
 
-          <button
-            onClick={handleFolderImport}
-            disabled={!!folderImportProgress || !isFolderPickerSupported()}
-            className={`w-full py-3 rounded-xl font-bold transition-all ${
-              folderImportProgress || !isFolderPickerSupported()
-                ? 'bg-purple-600/50 text-white/50 cursor-not-allowed' 
-                : 'bg-purple-600 hover:bg-purple-500 text-white'
-            }`}
-          >
-            {folderImportProgress ? 'Importing...' : 'Select Folder'}
-          </button>
-          
+          {importProgress ? (
+            <button disabled className="w-full py-3 rounded-xl font-bold bg-purple-600/50 text-white/50 cursor-not-allowed">
+              Importing...
+            </button>
+          ) : (
+            <div className="flex gap-3">
+              <button
+                onClick={() => handleBulkImport('folder')}
+                disabled={!isFolderPickerSupported()}
+                className="flex-1 py-3 rounded-xl font-bold transition-all bg-purple-600 enabled:hover:bg-purple-500 text-white disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                Select Folder
+              </button>
+              <button
+                onClick={() => handleBulkImport('ZIP')}
+                className="flex-1 py-3 rounded-xl font-bold transition-all bg-purple-600 hover:bg-purple-500 text-white"
+              >
+                Select ZIP
+              </button>
+            </div>
+          )}
+
           {!isFolderPickerSupported() && (
             <p className="text-xs text-yellow-500 mt-2 text-center">
-              This browser can't open folders. Add songs one at a time below.
+              This browser can't open folders. Choose a ZIP, or add songs one at a time below.
             </p>
           )}
         </div>

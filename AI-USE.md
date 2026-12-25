@@ -29,10 +29,10 @@ Michael Borck
 ## How the work is checked
 
 - I check the app by using it. I do not review the code line by line; the automated checks below do that job.
-- `npm test` runs 72 tests. They cover the reading and checking of lyrics files, pitch detection and scoring, streaks, song titles, folder import, category matching, and the app's messages.
+- `npm test` runs 78 tests. They cover the reading and checking of lyrics files, pitch detection and scoring, streaks, song titles, folder and ZIP import, category matching, and the app's messages.
 - `npm run typecheck` checks the code's types. The web site, the Docker image and the desktop apps are published only if this and the tests pass.
 - Before version 1.0.2, a program drove the built app in Chrome: adding, playing and deleting songs, scoring with a recorded tone in place of a microphone, measuring that the player fits six window sizes, and reloading the app and playing a song with its web server switched off.
-- Before version 1.0.3, a program ran folder import, playing and deleting in the browser engine that the Mac app uses.
+- Before version 1.0.3, a program ran folder import, playing and deleting in the browser engine that the Mac app uses. Before version 1.0.4, ZIP import was checked the same way, there and in Chrome.
 - For the carols, the app's own pitch detector was run over each finished track and compared with the tune as written. It heard the right note at least 97% of the time in every song.
 
 Mistakes may remain. If you find one, please [open an issue](https://github.com/retroverse-studios/karaoke-stage/issues) or send a pull request.
