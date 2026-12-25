@@ -95,14 +95,14 @@ Songs are stored in the browser (IndexedDB). After your first import the app ask
 
 ### Organizing Songs
 
-- Use the category bar to filter songs by theme
+- Use the category bar to filter songs by theme. The app reopens on the one you used last
 - Click the tag icon on a song card to assign/remove categories. A song with none appears under All Songs
 - Click the pencil icon to rename songs
 - Create custom categories in Settings > Custom Categories
 
 ### Settings
 
-Click the gear icon to access:
+Click **Settings** at the top right to access:
 - **General**: Dark/light mode, category display format
 - **Show/Hide**: Toggle visibility of categories in the navigation bar
 - **Custom Categories**: Create and edit categories with custom emoji, color, and particle effects

@@ -49,14 +49,17 @@ function sanitizeSettings(parsed: unknown): UserSettings {
         }];
       })
     : [];
+  const hiddenCategories = strArr(p.hiddenCategories);
   return {
-    themeId: typeof p.themeId === 'string' ? p.themeId as ThemeId : DEFAULT_SETTINGS.themeId,
+    // Never reopen on a hidden category: nothing in the bar would be highlighted
+    themeId: typeof p.themeId === 'string' && !hiddenCategories.includes(p.themeId)
+      ? p.themeId as ThemeId : DEFAULT_SETTINGS.themeId,
     backingVolume: typeof p.backingVolume === 'number' && Number.isFinite(p.backingVolume)
       ? Math.min(100, Math.max(0, p.backingVolume)) : DEFAULT_SETTINGS.backingVolume,
     darkMode: typeof p.darkMode === 'boolean' ? p.darkMode : DEFAULT_SETTINGS.darkMode,
     categoryDisplay: DISPLAY_MODES.includes(p.categoryDisplay as string)
       ? p.categoryDisplay as UserSettings['categoryDisplay'] : DEFAULT_SETTINGS.categoryDisplay,
-    hiddenCategories: strArr(p.hiddenCategories),
+    hiddenCategories,
     customCategories,
   };
 }
