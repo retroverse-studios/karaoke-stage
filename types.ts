@@ -42,6 +42,7 @@ export interface Song {
   title: string;
   duration: number;
   audioUrl?: string;        // Only set when loaded for playback
+  audioBlob?: Blob;         // What audioUrl points to
   lyricsFormat: LyricsFormat;  // What format the lyrics/graphics are in
   lyricsData?: Uint8Array | string;  // CDG = Uint8Array, LRC = string (only set when loaded for playback)
   isCustom: boolean;

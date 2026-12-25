@@ -33,7 +33,12 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
   event.respondWith((async () => {
     const cache = await caches.open(CACHE);
-    const stored = await cache.match(request.mode === 'navigate' ? './' : request, { ignoreSearch: true });
+    // The names of these files change with their contents, so a server's Vary
+    // header can't mean a different version; heeding it would break offline use
+    const stored = await cache.match(
+      request.mode === 'navigate' ? './' : request,
+      { ignoreSearch: true, ignoreVary: true }
+    );
     return stored ?? fetch(request);
   })());
 });

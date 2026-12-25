@@ -3,8 +3,15 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Song, UserSettings, ThemeConfig } from '../types';
 import { createRenderer, isGraphicsFormat, KaraokeRenderer, LyricsDisplay } from '../formats';
 import { usePitchDetection } from '../hooks/usePitchDetection';
+import { canDecodeAudio } from '../utils/audioCheck';
 import PitchMeter from './PitchMeter';
 import SingingSummary from './SingingSummary';
+
+const FILE_ERROR = "This song's MP3 can't be played and may be damaged. Delete the song, then add it again from your original file.";
+const OUTPUT_ERROR = "Your song is fine, but this sound output isn't working. Choose another output in your sound settings, then try again.";
+
+/** Seconds without progress before a playing song counts as stuck. The file is local, so it never waits for a network */
+const STUCK_AFTER = 8;
 
 interface KaraokeStageProps {
   song: Song;
@@ -164,6 +171,40 @@ const KaraokeStage: React.FC<KaraokeStageProps> = ({ song, settings, onExit, the
     else audioRef.current?.pause();
   }, [play]);
 
+  // A sound output that fails gives the same media error as a bad file, so
+  // look at the file itself before saying which it was
+  const handlePlaybackFailure = useCallback(async () => {
+    const fileIsGood = await canDecodeAudio(song.audioBlob);
+    audioRef.current?.pause();
+    setError(fileIsGood ? OUTPUT_ERROR : FILE_ERROR);
+  }, [song.audioBlob]);
+
+  // Some outputs fail without any error: the song says it is playing but the
+  // time stands still. Hidden pages are left out, as they can be held back
+  useEffect(() => {
+    if (!isPlaying) return;
+    let lastTime = -1;
+    let stuckFor = 0;
+    const timer = setInterval(() => {
+      const audio = audioRef.current;
+      if (!audio) return;
+      stuckFor = audio.currentTime === lastTime && !document.hidden ? stuckFor + 1 : 0;
+      lastTime = audio.currentTime;
+      if (stuckFor === STUCK_AFTER) void handlePlaybackFailure();
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [isPlaying, handlePlaybackFailure]);
+
+  const handleTryAgain = () => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    setError(null);
+    // load() makes the browser open the sound output afresh
+    audio.load();
+    audio.currentTime = lastTimeUpdateRef.current;
+    play();
+  };
+
   const seek = (time: number) => {
     const audio = audioRef.current;
     if (!audio) return;
@@ -273,7 +314,7 @@ const KaraokeStage: React.FC<KaraokeStageProps> = ({ song, settings, onExit, the
         onEnded={handleSongEnd}
         onCanPlay={() => setIsReady(true)}
         onLoadedMetadata={(e: React.SyntheticEvent<HTMLAudioElement>) => setDuration(e.currentTarget.duration)}
-        onError={() => setError("Error loading media file. The stored audio may be corrupt or not a valid MP3 — try deleting and re-importing the song.")}
+        onError={handlePlaybackFailure}
       />
 
       {/* Header */}
@@ -384,9 +425,14 @@ const KaraokeStage: React.FC<KaraokeStageProps> = ({ song, settings, onExit, the
           )}
 
           {error && (
-            <div className="absolute inset-0 bg-red-950/95 flex flex-col items-center justify-center text-white p-10 text-center">
-              <p className="font-bold text-2xl mb-4">{error}</p>
-              <button onClick={(e) => { e.stopPropagation(); onExit(); }} className="bg-white text-red-950 px-8 py-3 rounded-full font-bold">Back to Library</button>
+            <div role="alert" onClick={(e) => e.stopPropagation()} className="absolute inset-0 bg-red-950/95 flex flex-col items-center justify-center text-white p-[4cqw] text-center cursor-default">
+              <p className="font-bold text-[clamp(0.875rem,3cqw,1.5rem)] short:text-xs mb-4 short:mb-2 max-w-2xl">{error}</p>
+              <div className="flex flex-wrap justify-center gap-3 short:gap-2 short:text-xs">
+                {error === OUTPUT_ERROR && (
+                  <button onClick={handleTryAgain} className="bg-white text-red-950 px-8 py-3 short:px-3 short:py-1.5 rounded-full font-bold">Try Again</button>
+                )}
+                <button onClick={onExit} className={`px-8 py-3 short:px-3 short:py-1.5 rounded-full font-bold ${error === OUTPUT_ERROR ? 'bg-white/15 hover:bg-white/25' : 'bg-white text-red-950'}`}>Back to Library</button>
+              </div>
             </div>
           )}
         </div>
@@ -438,7 +484,7 @@ const KaraokeStage: React.FC<KaraokeStageProps> = ({ song, settings, onExit, the
              <svg className="w-10 h-10" fill="currentColor" viewBox="0 0 20 20"><path d="M8.445 14.832A1 1 0 0010 14V6a1 1 0 00-1.555-.832l-6 4a1 1 0 000 1.664l6 4zM16.445 14.832A1 1 0 0018 14V6a1 1 0 00-1.555-.832l-6 4a1 1 0 000 1.664l6 4z"></path></svg>
           </button>
           
-          <button onClick={togglePlay} aria-label={isPlaying ? 'Pause song' : 'Play song'} className="w-24 h-24 short:w-14 short:h-14 rounded-full flex items-center justify-center text-white transition-all transform hover:scale-110 active:scale-95 shadow-2xl" style={{ backgroundColor: theme.primaryHex }}>
+          <button onClick={error === OUTPUT_ERROR ? handleTryAgain : togglePlay} aria-label={isPlaying ? 'Pause song' : 'Play song'} className="w-24 h-24 short:w-14 short:h-14 rounded-full flex items-center justify-center text-white transition-all transform hover:scale-110 active:scale-95 shadow-2xl" style={{ backgroundColor: theme.primaryHex }}>
              {isPlaying ? <svg className="w-12 h-12 short:w-8 short:h-8" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zM7 8a1 1 0 012 0v4a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v4a1 1 0 102 0V8a1 1 0 00-1-1z" clipRule="evenodd"></path></svg> : <svg className="w-12 h-12 short:w-8 short:h-8 translate-x-0.5" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clipRule="evenodd"></path></svg>}
           </button>
 

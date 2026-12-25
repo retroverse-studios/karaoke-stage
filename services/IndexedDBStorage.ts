@@ -97,6 +97,7 @@ class IndexedDBStorage implements StorageService {
           isCustom: s.isCustom ?? true,
           themeIds: s.themeIds || (s.themeId ? [s.themeId] : ['christmas']),
           audioUrl: s.audioBlob ? URL.createObjectURL(s.audioBlob) : '',
+          audioBlob: s.audioBlob,
           lyricsFormat: s.lyricsFormat || 'cdg',
           lyricsData: s.lyricsData || s.cdgData,  // Support legacy cdgData field
           cdgData: s.cdgData,  // Keep for backwards compatibility

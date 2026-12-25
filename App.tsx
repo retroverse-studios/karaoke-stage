@@ -4,7 +4,7 @@
  * A web-based karaoke player with themed categories and CDG+MP3 support.
  */
 
-import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react';
+import React, { useState, useMemo, useRef, useCallback, useEffect, useSyncExternalStore } from 'react';
 import Atmosphere, { AtmosphereRef } from './components/Atmosphere';
 import SongCard from './components/SongCard';
 import KaraokeStage from './components/KaraokeStage';
@@ -18,6 +18,7 @@ import { useSettings } from './hooks/useSettings';
 import { useSongLibrary } from './hooks/useSongLibrary';
 import { SaveOutcome } from './utils/folderImport';
 import { requestPersistentStorage } from './utils/storageHealth';
+import { isUpdateReady, subscribeUpdateReady } from './utils/offline';
 
 const App: React.FC = () => {
   // Use extracted hooks
@@ -48,6 +49,7 @@ const App: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [isUploading, setIsUploading] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const updateReady = useSyncExternalStore(subscribeUpdateReady, isUpdateReady);
   
   // Ref for atmosphere to trigger confetti bursts
   const atmosphereRef = useRef<AtmosphereRef>(null);
@@ -302,6 +304,21 @@ const App: React.FC = () => {
           </ErrorBoundary>
         )}
       </main>
+
+      {/* Kept out of the player, so it never interrupts a song */}
+      {updateReady && !currentSong && (
+        <div role="status" className={`fixed bottom-4 left-1/2 -translate-x-1/2 z-[100] w-max max-w-[calc(100%-2rem)] flex items-center gap-4 pl-5 pr-2 py-2 rounded-2xl border shadow-2xl ${
+          isDark ? 'bg-slate-900 border-white/20 text-white' : 'bg-white border-gray-300 text-gray-900'
+        }`}>
+          <span className="text-sm">A new version is ready.</span>
+          <button
+            onClick={() => window.location.reload()}
+            className="px-4 py-2 rounded-xl text-sm font-bold text-white bg-purple-600 hover:bg-purple-500"
+          >
+            Reload
+          </button>
+        </div>
+      )}
 
       {/* Upload Modal */}
       <UploadModal

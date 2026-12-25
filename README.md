@@ -13,7 +13,7 @@ A modern, themed karaoke player supporting CDG+MP3 and LRC formats. Built with R
 - **Bulk Import** - Import entire folders or ZIP files of karaoke songs with automatic MP3+CDG/LRC pair detection
 - **Auto-Categorization** - Smart keyword matching automatically suggests categories based on song titles
 - **Dark/Light Mode** - Toggle between dark and light themes
-- **Works Offline** - Songs are stored on your device (IndexedDB), and after the first visit the web app opens with no internet. Install it from the browser's menu to run it in its own window
+- **Works Offline** - Songs are stored on your device (IndexedDB), and after the first visit the web app opens with no internet. Install it from the browser's menu to run it in its own window. When a newer version has been stored, the library offers to reload
 - **Responsive Design** - Works on desktop and tablet devices
 
 ## Getting Started
@@ -147,10 +147,11 @@ karaoke-stage/
 │   ├── storage.ts           # StorageService interface (swappable for Electron/Tauri)
 │   └── IndexedDBStorage.ts  # IndexedDB implementation
 ├── utils/
+│   ├── audioCheck.ts      # Tells a damaged MP3 from a failed sound output
 │   ├── categoryMatcher.ts # Keyword-based categorization (+ tests)
 │   ├── dialogs.ts         # Queue behind DialogHost (+ tests)
 │   ├── folderImport.ts    # Folder scanning logic (+ tests)
-│   ├── offline.ts         # Registers the service worker
+│   ├── offline.ts         # Registers the service worker, notices updates (+ tests)
 │   ├── pitchDetection.ts  # Autocorrelation pitch detection (+ tests)
 │   ├── songTitle.ts       # Song titles from file names (+ tests)
 │   ├── storageHealth.ts   # Full-disk detection, persistent storage
