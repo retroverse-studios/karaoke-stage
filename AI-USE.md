@@ -4,7 +4,7 @@ Some people would rather not use software made with AI. This page is here so the
 
 ## What generative AI models did
 
-- **Code:** wrote most of the app: the library and its storage in the browser, the player, the reading of LRC lyrics, the microphone pitch detection and scoring, the themes, the settings, and the part that lets the web app open with no internet. Also the desktop app's shell, the Docker image, and the workflows that build and publish them.
+- **Code:** wrote most of the app: the library and its storage in the browser, the player, the reading of LRC lyrics, the microphone pitch detection and scoring, the slider for separate vocals, the themes, the settings, and the part that lets the web app open with no internet. Also the desktop app's shell, the Docker image, and the workflows that build and publish them.
 - **Tests:** wrote the automated tests.
 - **Audits:** looked for bugs in the finished app, reported them ([`AUDIT.md`](AUDIT.md) is the report of October 2026), and fixed the ones Michael chose.
 - **Look:** designed the screens, the falling snow and confetti, and the landing page, and put together the desktop app's icon. They also drew the microphone icon of the web app, as code ([`assets/icon/icon.svg`](assets/icon/icon.svg)).
@@ -29,10 +29,11 @@ Michael Borck
 ## How the work is checked
 
 - I check the app by using it. I do not review the code line by line; the automated checks below do that job.
-- `npm test` runs 81 tests. They cover the reading and checking of lyrics files, pitch detection and scoring, streaks, song titles, folder and ZIP import, category matching, the app's messages, and the notice of a new version.
+- `npm test` runs 92 tests. They cover the reading and checking of lyrics files, pitch detection and scoring, the melody files, playing separate vocals in step, streaks, song titles, folder and ZIP import, category matching, the app's messages, and the notice of a new version.
 - `npm run typecheck` checks the code's types. The web site, the Docker image and the desktop apps are published only if this and the tests pass.
 - Before version 1.0.2, a program drove the built app in Chrome: adding, playing and deleting songs, scoring with a recorded tone in place of a microphone, measuring that the player fits six window sizes, and reloading the app and playing a song with its web server switched off.
 - Before version 1.0.3, a program ran folder import, playing and deleting in the browser engine that the Mac app uses. Before version 1.0.4, ZIP import was checked the same way, there and in Chrome. So were the messages for a sound output that fails, before version 1.0.5, with the failure made by the program.
+- Before version 1.1.0, for the vocal slider, a program played a song together with an upside-down copy of itself, in Chrome and in the Mac app's engine. The two cancelled out after every pause and jump, so they stay in step. For scoring with a melody file, it used the lead vocal of a real song in place of a singer: 95% to 97% in tune. With nobody singing and the speakers in the microphone's hearing, the same song still scored 27% to 70%, which is why the app suggests headphones.
 - For the carols, the app's own pitch detector was run over each finished track and compared with the tune as written. It heard the right note at least 97% of the time in every song.
 
 Mistakes may remain. If you find one, please [open an issue](https://github.com/retroverse-studios/karaoke-stage/issues) or send a pull request.

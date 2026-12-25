@@ -3,9 +3,14 @@ import { matchCategories } from './categoryMatcher';
 import { isQuotaError } from './storageHealth';
 import { songTitleFromFile } from './songTitle';
 import { listZip } from './zip';
+import { Melody, parseMelody } from './melody';
 
-/** Outcome of saving one song: added, or skipped because the title exists. Real failures throw. */
-export type SaveOutcome = 'added' | 'duplicate';
+/**
+ * Outcome of saving one song: added, or skipped because the title exists.
+ * "updatable" is a duplicate with vocals or a melody that the stored song
+ * lacks. Real failures throw.
+ */
+export type SaveOutcome = 'added' | 'duplicate' | 'updatable';
 
 // File System Access API (WICG) — not yet in TypeScript's DOM lib
 declare global {
@@ -18,6 +23,8 @@ export interface SongPair {
   name: string;        // Song name (see songTitleFromFile)
   mp3File: File;
   lyricsFile: File;    // .cdg or .lrc
+  vocalsFile?: File;   // The lead vocals, when the MP3 has none
+  melody?: Melody;     // What the lead sings, for scoring
   suggestedCategories: ThemeId[];
 }
 
@@ -36,6 +43,8 @@ export interface ImportResult {
   skipped: number;
   /** Songs skipped because a song with the same title is already in the library */
   duplicates: number;
+  /** Songs already in the library that were given the new files */
+  updated: number;
   /** True when the import stopped early because storage was full */
   stoppedForQuota: boolean;
   categorized: number;
@@ -101,7 +110,7 @@ export function folderFromFiles(files: File[]): ScanFolder {
 
 /** Open a ZIP as a folder with the ZIP's name, so a lone "track01.mp3" is titled after the ZIP */
 async function folderFromZip(zip: File): Promise<ScanFolder> {
-  const entries = await listZip(zip, path => /\.(mp3|cdg|lrc)$/i.test(path));
+  const entries = await listZip(zip, path => /\.(mp3|cdg|lrc|melody\.json)$/i.test(path));
   return buildFolder(zip.name.replace(/\.zip$/i, ''), entries.map(entry => {
     const folders = entry.path.split('/').filter(Boolean);
     const name = folders.pop()!;
@@ -143,6 +152,17 @@ interface ScanState {
   unreadable: number;
 }
 
+/** Ending of the vocals' file name, before ".mp3" */
+const VOCALS = '.vocals';
+
+/** A melody that can't be used is left out: the song plays without it */
+async function readMelody(file: File | undefined): Promise<Melody | undefined> {
+  if (!file) return undefined;
+  const melody = parseMelody(await file.text().catch(() => ''));
+  if (!melody) console.warn(`Couldn't use ${file.name}`);
+  return melody ?? undefined;
+}
+
 async function scanDirectory(
   dirHandle: ScanFolder,
   pairs: SongPair[],
@@ -153,6 +173,7 @@ async function scanDirectory(
   const mp3Files: Map<string, File> = new Map();
   const cdgFiles: Map<string, File> = new Map();
   const lrcFiles: Map<string, File> = new Map();
+  const melodyFiles: Map<string, File> = new Map();
   const subdirs: ScanFolder[] = [];
 
   // First pass: collect files and subdirectories. One that can't be read is
@@ -176,10 +197,11 @@ async function scanDirectory(
       const files = nameLower.endsWith('.mp3') ? mp3Files
         : nameLower.endsWith('.cdg') ? cdgFiles
         : nameLower.endsWith('.lrc') ? lrcFiles
+        : nameLower.endsWith('.melody.json') ? melodyFiles
         : null;
       if (!files) continue;
       try {
-        files.set(nameLower.replace(/\.[^/.]+$/, ''), await entry.getFile());
+        files.set(nameLower.replace(/(\.melody)?\.[^/.]+$/, ''), await entry.getFile());
       } catch (err) {
         console.warn(`Couldn't read ${entry.name}`, err);
         state.unreadable++;
@@ -190,26 +212,32 @@ async function scanDirectory(
   }
 
   // Match each MP3 with a lyrics file of the same base name (CDG preferred over LRC)
-  const found: { mp3File: File; lyricsFile: File }[] = [];
+  const found: Pick<SongPair, 'mp3File' | 'lyricsFile' | 'vocalsFile' | 'melody'>[] = [];
   for (const [baseName, mp3File] of mp3Files) {
+    // "Song.vocals.mp3" belongs to "Song.mp3" and is never a song itself
+    if (baseName.endsWith(VOCALS) && mp3Files.has(baseName.slice(0, -VOCALS.length))) continue;
     const lyricsFile = cdgFiles.get(baseName) ?? lrcFiles.get(baseName);
     if (lyricsFile) {
-      found.push({ mp3File, lyricsFile });
+      found.push({
+        mp3File,
+        lyricsFile,
+        vocalsFile: mp3Files.get(baseName + VOCALS),
+        melody: await readMelody(melodyFiles.get(baseName))
+      });
     }
   }
 
-  for (const { mp3File, lyricsFile } of found) {
+  for (const files of found) {
     // A subfolder holding a single pair may be named after the song, which
     // helps when the file itself is called something like track01.mp3
     const cleanName = songTitleFromFile(
-      mp3File.name,
+      files.mp3File.name,
       depth > 0 && found.length === 1 ? dirHandle.name : undefined
     );
 
     pairs.push({
       name: cleanName,
-      mp3File,
-      lyricsFile,
+      ...files,
       suggestedCategories: matchCategories(cleanName)
     });
     state.found = pairs.length;
@@ -291,22 +319,43 @@ async function scanForPairs(
   return { pairs, depthLimited: state.depthLimited, unreadable: state.unreadable };
 }
 
+/** How to deal with songs whose stored copy lacks some of the new files */
+export interface SongUpdates {
+  /** Ask once, about all of them */
+  confirm: (songs: SongPair[]) => Promise<boolean>;
+  save: (song: SongPair) => Promise<void>;
+}
+
 /**
  * Import song pairs to IndexedDB
  */
 export async function importSongPairs(
   pairs: SongPair[],
-  saveSong: (name: string, mp3: File, lyrics: File, categories: ThemeId[]) => Promise<SaveOutcome>,
+  saveSong: (song: SongPair) => Promise<SaveOutcome>,
+  updates: SongUpdates,
   onProgress?: (progress: ImportProgress) => void
 ): Promise<ImportResult> {
   const result: ImportResult = {
     imported: 0,
     skipped: 0,
     duplicates: 0,
+    updated: 0,
     stoppedForQuota: false,
     categorized: 0,
     uncategorized: 0,
     errors: []
+  };
+
+  const updatable: SongPair[] = [];
+
+  /** Returns true when the import has to stop */
+  const failed = (pair: SongPair, err: unknown): boolean => {
+    // Every later save would fail the same way: stop and report
+    result.stoppedForQuota = isQuotaError(err);
+    if (!result.stoppedForQuota) {
+      result.errors.push(`${pair.name}: ${err instanceof Error ? err.message : String(err)}`);
+    }
+    return result.stoppedForQuota;
   };
 
   for (let i = 0; i < pairs.length; i++) {
@@ -323,7 +372,7 @@ export async function importSongPairs(
 
     try {
       const categories = pair.suggestedCategories;
-      const outcome = await saveSong(pair.name, pair.mp3File, pair.lyricsFile, categories);
+      const outcome = await saveSong(pair);
 
       if (outcome === 'added') {
         result.imported++;
@@ -335,17 +384,29 @@ export async function importSongPairs(
       } else {
         result.duplicates++;
         result.skipped++;
+        if (outcome === 'updatable') updatable.push(pair);
       }
     } catch (err) {
-      if (isQuotaError(err)) {
-        // Every later save would fail the same way: stop and report
-        result.stoppedForQuota = true;
+      if (failed(pair, err)) {
         result.skipped += pairs.length - i;
         break;
       }
-      const msg = err instanceof Error ? err.message : String(err);
-      result.errors.push(`${pair.name}: ${msg}`);
       result.skipped++;
+    }
+  }
+
+  if (updatable.length > 0 && !result.stoppedForQuota && await updates.confirm(updatable)) {
+    for (const pair of updatable) {
+      try {
+        await updates.save(pair);
+        result.updated++;
+        result.duplicates--;
+        result.skipped--;
+      } catch (err) {
+        if (failed(pair, err)) break;
+        // Listed as an error, so not as a plain duplicate too
+        result.duplicates--;
+      }
     }
   }
 

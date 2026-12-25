@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { detectPitch, frequencyToNote, calculatePitchMatch, getPitchDirection } from './pitchDetection';
+import { detectPitch, frequencyToNote, octaveFoldedSemitoneDiff, matchFromDifference, directionFromDifference } from './pitchDetection';
 
 const SAMPLE_RATE = 44100;
 const BUFFER_SIZE = 2048;
@@ -80,48 +80,47 @@ describe('frequencyToNote', () => {
   });
 });
 
-describe('calculatePitchMatch', () => {
+describe('matchFromDifference', () => {
+  const match = (singer: number, reference: number) => matchFromDifference(octaveFoldedSemitoneDiff(singer, reference));
+
   it('scores identical pitches as a perfect match', () => {
-    expect(calculatePitchMatch(220, 220)).toBe(1);
+    expect(match(220, 220)).toBe(1);
   });
 
   it('scores an octave apart as in tune (octave equivalence)', () => {
-    expect(calculatePitchMatch(440, 220)).toBe(1);
-    expect(calculatePitchMatch(110, 220)).toBe(1);
-    expect(calculatePitchMatch(446, 223)).toBeGreaterThan(0.9);
+    expect(match(440, 220)).toBe(1);
+    expect(match(110, 220)).toBe(1);
+    expect(match(446, 223)).toBeGreaterThan(0.9);
   });
 
   it('still scores a wrong note an octave away as poor', () => {
     // 493.88 Hz (B4) vs 220 Hz (A3): two semitones off after folding
-    expect(calculatePitchMatch(493.88, 220)).toBeLessThan(0.1);
+    expect(match(493.88, 220)).toBeLessThan(0.1);
     // 466.16 Hz (A#4) vs A3: one semitone off after folding
-    expect(calculatePitchMatch(466.16, 220)).toBeCloseTo(0.5, 1);
+    expect(match(466.16, 220)).toBeCloseTo(0.5, 1);
   });
 
   it('degrades with distance', () => {
-    const close = calculatePitchMatch(440, 445);
-    const far = calculatePitchMatch(440, 480);
+    const close = match(440, 445);
+    const far = match(440, 480);
     expect(close).toBeGreaterThan(far);
-  });
-
-  it('returns 0 when either pitch is missing', () => {
-    expect(calculatePitchMatch(0, 220)).toBe(0);
-    expect(calculatePitchMatch(220, 0)).toBe(0);
   });
 });
 
-describe('getPitchDirection', () => {
+describe('directionFromDifference', () => {
+  const direction = (singer: number, reference: number) => directionFromDifference(octaveFoldedSemitoneDiff(singer, reference));
+
   it('reports on-pitch within ~30 cents', () => {
-    expect(getPitchDirection(440, 440)).toBe(0);
+    expect(direction(440, 440)).toBe(0);
   });
 
   it('reports sharp and flat', () => {
-    expect(getPitchDirection(480, 440)).toBe(1);
-    expect(getPitchDirection(400, 440)).toBe(-1);
+    expect(direction(480, 440)).toBe(1);
+    expect(direction(400, 440)).toBe(-1);
   });
 
   it('reports on-pitch an octave away', () => {
-    expect(getPitchDirection(220, 440)).toBe(0);
-    expect(getPitchDirection(226, 440)).toBe(1); // sharp of the lower octave
+    expect(direction(220, 440)).toBe(0);
+    expect(direction(226, 440)).toBe(1); // sharp of the lower octave
   });
 });

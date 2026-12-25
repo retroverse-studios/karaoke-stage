@@ -15,6 +15,7 @@ const LEGACY_SETTINGS_KEY = 'mm_settings_v7';  // For migration
 const DEFAULT_SETTINGS: UserSettings = {
   themeId: 'classic',
   backingVolume: 80,
+  vocalVolume: 30,
   darkMode: true,
   categoryDisplay: 'emoji',
   hiddenCategories: [],
@@ -34,6 +35,8 @@ function sanitizeSettings(parsed: unknown): UserSettings {
   const p = (parsed && typeof parsed === 'object') ? parsed as Record<string, unknown> : {};
   const strArr = (v: unknown): string[] =>
     Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
+  const volume = (v: unknown, fallback: number): number =>
+    typeof v === 'number' && Number.isFinite(v) ? Math.min(100, Math.max(0, v)) : fallback;
   const customCategories: CustomCategory[] = Array.isArray(p.customCategories)
     ? p.customCategories.flatMap((c) => {
         if (!c || typeof c !== 'object') return [];
@@ -54,8 +57,8 @@ function sanitizeSettings(parsed: unknown): UserSettings {
     // Never reopen on a hidden category: nothing in the bar would be highlighted
     themeId: typeof p.themeId === 'string' && !hiddenCategories.includes(p.themeId)
       ? p.themeId as ThemeId : DEFAULT_SETTINGS.themeId,
-    backingVolume: typeof p.backingVolume === 'number' && Number.isFinite(p.backingVolume)
-      ? Math.min(100, Math.max(0, p.backingVolume)) : DEFAULT_SETTINGS.backingVolume,
+    backingVolume: volume(p.backingVolume, DEFAULT_SETTINGS.backingVolume),
+    vocalVolume: volume(p.vocalVolume, DEFAULT_SETTINGS.vocalVolume),
     darkMode: typeof p.darkMode === 'boolean' ? p.darkMode : DEFAULT_SETTINGS.darkMode,
     categoryDisplay: DISPLAY_MODES.includes(p.categoryDisplay as string)
       ? p.categoryDisplay as UserSettings['categoryDisplay'] : DEFAULT_SETTINGS.categoryDisplay,

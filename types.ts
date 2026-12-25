@@ -33,6 +33,7 @@ export interface CustomCategory {
 }
 
 import type { KaraokeFormatType } from './formats/types';
+import type { Melody } from './utils/melody';
 
 /** Supported karaoke lyrics/graphics formats (alias of the formats module's type) */
 export type LyricsFormat = KaraokeFormatType;
@@ -45,6 +46,10 @@ export interface Song {
   audioBlob?: Blob;         // What audioUrl points to
   lyricsFormat: LyricsFormat;  // What format the lyrics/graphics are in
   lyricsData?: Uint8Array | string;  // CDG = Uint8Array, LRC = string (only set when loaded for playback)
+  /** The lead vocals on their own. When present, audioBlob has none */
+  vocalsBlob?: Blob;
+  /** What the lead sings, to score against */
+  melody?: Melody;
   isCustom: boolean;
   themeIds: ThemeId[];
   /** @deprecated Use themeIds instead */
@@ -58,6 +63,8 @@ export type CategoryDisplayMode = 'emoji' | 'name' | 'both';
 export interface UserSettings {
   themeId: ThemeId;
   backingVolume: number;
+  /** Level of the separate vocals, in songs that have them (0-100) */
+  vocalVolume: number;
   darkMode: boolean;
   categoryDisplay: CategoryDisplayMode;
   hiddenCategories: string[]; // Category IDs to hide from the bar

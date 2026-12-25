@@ -4,6 +4,7 @@ import { Song, UserSettings, ThemeConfig } from '../types';
 import { createRenderer, isGraphicsFormat, KaraokeRenderer, LyricsDisplay } from '../formats';
 import { usePitchDetection } from '../hooks/usePitchDetection';
 import { canDecodeAudio } from '../utils/audioCheck';
+import { SongPlayer, TwoTrackPlayer } from '../utils/twoTrackPlayer';
 import PitchMeter from './PitchMeter';
 import SingingSummary from './SingingSummary';
 
@@ -20,9 +21,10 @@ interface KaraokeStageProps {
   theme: ThemeConfig;
   /** Callback to trigger confetti burst */
   onConfetti?: () => void;
+  onVocalVolumeChange: (volume: number) => void;
 }
 
-const KaraokeStage: React.FC<KaraokeStageProps> = ({ song, settings, onExit, theme, onConfetti }) => {
+const KaraokeStage: React.FC<KaraokeStageProps> = ({ song, settings, onExit, theme, onConfetti, onVocalVolumeChange }) => {
   const [isPlaying, setIsPlaying] = useState(false);
   const [isReady, setIsReady] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
@@ -32,7 +34,12 @@ const KaraokeStage: React.FC<KaraokeStageProps> = ({ song, settings, onExit, the
   const [showSummary, setShowSummary] = useState(false);
   const [showPitchMeter, setShowPitchMeter] = useState(true);
   
-  const audioRef = useRef<HTMLAudioElement | null>(null);
+  // Songs with separate vocals play both tracks through a TwoTrackPlayer. If
+  // either can't be read, the <audio> element plays the MP3 as for other songs
+  const [vocalsFailed, setVocalsFailed] = useState(false);
+  const hasVocals = !!song.vocalsBlob && !vocalsFailed;
+
+  const audioRef = useRef<SongPlayer | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const ctxRef = useRef<CanvasRenderingContext2D | null>(null);
   const rafRef = useRef<number | null>(null);
@@ -48,10 +55,15 @@ const KaraokeStage: React.FC<KaraokeStageProps> = ({ song, settings, onExit, the
     enableMic,
     disableMic,
     connectReferenceAudio,
+    listenToReference,
+    getAudioContext,
     setReferenceVolume,
     resetStats,
     onStreakConfetti,
-  } = usePitchDetection();
+  } = usePitchDetection(song.melody ? {
+    melody: song.melody,
+    getTime: () => audioRef.current && !audioRef.current.paused ? audioRef.current.currentTime : null
+  } : null);
 
   // Register confetti callback
   useEffect(() => {
@@ -85,15 +97,52 @@ const KaraokeStage: React.FC<KaraokeStageProps> = ({ song, settings, onExit, the
     };
   }, [song.id, song.lyricsData, song.cdgData, song.lyricsFormat]);
 
-  // Connect audio element for pitch detection once the mic is on.
+  useEffect(() => {
+    if (!hasVocals || !song.audioBlob || !song.vocalsBlob) return;
+    let cancelled = false;
+    let player: TwoTrackPlayer | null = null;
+    const decode = async (blob: Blob) => getAudioContext().decodeAudioData(await blob.arrayBuffer());
+
+    Promise.all([decode(song.audioBlob), decode(song.vocalsBlob)]).then(([track, vocals]) => {
+      if (cancelled) return;
+      player = new TwoTrackPlayer(getAudioContext, track, vocals);
+      player.addEventListener('play', () => setIsPlaying(true));
+      player.addEventListener('pause', () => setIsPlaying(false));
+      player.addEventListener('ended', handleSongEnd);
+      audioRef.current = player;
+      setDuration(player.duration);
+      setIsReady(true);
+    }).catch(err => {
+      if (cancelled) return;
+      console.warn("[KaraokeStage] Couldn't read both tracks", err);
+      setVocalsFailed(true);
+    });
+
+    return () => {
+      cancelled = true;
+      player?.dispose();
+      if (audioRef.current === player) audioRef.current = null;
+    };
+  }, [hasVocals, song.audioBlob, song.vocalsBlob, getAudioContext]);
+
+  useEffect(() => {
+    const player = audioRef.current;
+    if (player instanceof TwoTrackPlayer) player.setVocalVolume(settings.vocalVolume / 100);
+  }, [settings.vocalVolume, isReady]);
+
+  // Connect audio element for pitch detection once the mic is on. A song with
+  // a melody is scored against that, so it needs no connection.
   // Connecting eagerly would route playback through an AudioContext created
   // outside a user gesture, which autoplay policy may leave suspended — silencing the song.
   useEffect(() => {
     const audio = audioRef.current;
-    if (audio && isReady && pitch.micEnabled && !audioConnectedRef.current) {
+    if (!audio || !isReady || !pitch.micEnabled || song.melody) return;
+    if (audio instanceof TwoTrackPlayer) {
+      listenToReference(audio.songOutput);
+    } else if (audio instanceof HTMLAudioElement && !audioConnectedRef.current) {
       audioConnectedRef.current = connectReferenceAudio(audio);
     }
-  }, [isReady, pitch.micEnabled, connectReferenceAudio]);
+  }, [isReady, pitch.micEnabled, song.melody, connectReferenceAudio, listenToReference]);
 
   // Apply the backing-track volume from settings. Once the song is routed
   // through the pitch detector the volume is set after it, because a quiet
@@ -306,22 +355,24 @@ const KaraokeStage: React.FC<KaraokeStageProps> = ({ song, settings, onExit, the
 
   return (
     <div className="fixed inset-0 bg-black z-[200] flex flex-col p-4 overflow-hidden select-none">
-      <audio 
-        ref={audioRef} 
-        src={song.audioUrl} 
-        onPlay={() => setIsPlaying(true)}
-        onPause={() => setIsPlaying(false)}
-        onEnded={handleSongEnd}
-        onCanPlay={() => setIsReady(true)}
-        onLoadedMetadata={(e: React.SyntheticEvent<HTMLAudioElement>) => setDuration(e.currentTarget.duration)}
-        onError={handlePlaybackFailure}
-      />
+      {!hasVocals && (
+        <audio
+          ref={audioRef as React.RefObject<HTMLAudioElement | null>}
+          src={song.audioUrl}
+          onPlay={() => setIsPlaying(true)}
+          onPause={() => setIsPlaying(false)}
+          onEnded={handleSongEnd}
+          onCanPlay={() => setIsReady(true)}
+          onLoadedMetadata={(e: React.SyntheticEvent<HTMLAudioElement>) => setDuration(e.currentTarget.duration)}
+          onError={handlePlaybackFailure}
+        />
+      )}
 
       {/* Header */}
-      <div className="flex justify-between items-center mb-4 relative z-20 px-4">
-        <div className="flex items-center space-x-4">
-          <div className={`w-3 h-3 rounded-full ${isPlaying ? 'bg-red-500 animate-pulse' : 'bg-gray-600'}`}></div>
-          <div>
+      <div className="flex flex-wrap justify-between items-center gap-x-4 gap-y-2 mb-4 relative z-20 px-4">
+        <div className="flex flex-1 min-w-48 items-center space-x-4">
+          <div className={`w-3 h-3 shrink-0 rounded-full ${isPlaying ? 'bg-red-500 animate-pulse' : 'bg-gray-600'}`}></div>
+          <div className="min-w-0">
             <h2 className="text-xl md:text-2xl font-bold text-white leading-tight truncate">{song.title}</h2>
             <p className="text-gray-400 text-[10px] font-mono uppercase tracking-widest">
               {theme.name} Studio Mode ({(song.lyricsFormat || 'cdg').toUpperCase()})
@@ -329,7 +380,7 @@ const KaraokeStage: React.FC<KaraokeStageProps> = ({ song, settings, onExit, the
           </div>
         </div>
         
-        <div className="flex items-center space-x-3">
+        <div className="flex shrink-0 items-center space-x-3">
           {/* Mic toggle button */}
           <button 
             onClick={handleMicToggle}
@@ -479,6 +530,37 @@ const KaraokeStage: React.FC<KaraokeStageProps> = ({ song, settings, onExit, the
           <span className="text-[10px] font-mono text-gray-500 w-12">{Math.floor(duration / 60)}:{(Math.floor(duration % 60)).toString().padStart(2, '0')}</span>
         </div>
 
+        <div className="relative">
+        {/* Beside the buttons where there is room, above them on a phone */}
+        {hasVocals && (
+          <label className="flex items-center gap-3 mb-3 text-xs text-gray-300 sm:absolute sm:left-0 sm:top-1/2 sm:-translate-y-1/2 sm:mb-0 sm:w-32 md:w-44 sm:flex-col sm:items-stretch sm:gap-1">
+            <span className="flex justify-between gap-2 shrink-0">
+              Vocals <span className="font-mono text-gray-400">{settings.vocalVolume}%</span>
+            </span>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              step={5}
+              value={settings.vocalVolume}
+              onChange={(e) => onVocalVolumeChange(Number(e.target.value))}
+              aria-label="Vocal volume"
+              className="flex-1 min-w-0"
+              style={{ accentColor: theme.primaryHex }}
+            />
+          </label>
+        )}
+        {vocalsFailed && !error && (
+          <p className="mb-3 text-xs text-gray-400 text-center sm:absolute sm:left-0 sm:top-1/2 sm:-translate-y-1/2 sm:mb-0 sm:w-32 md:w-44 sm:text-left">
+            The separate vocals can't be played, so their volume can't be changed.
+          </p>
+        )}
+        {/* The mic can't tell the singer from the song coming out of the speakers */}
+        {pitch.micEnabled && (song.melody || hasVocals) && (
+          <p className="mb-3 text-xs text-gray-400 text-center sm:absolute sm:right-0 sm:top-1/2 sm:-translate-y-1/2 sm:mb-0 sm:w-32 md:w-44 sm:text-right">
+            🎧 Wear headphones, or the mic may score the song instead of you.
+          </p>
+        )}
         <div className="flex justify-center items-center space-x-12">
           <button onClick={() => seek(currentTime - 10)} className="text-gray-400 hover:text-white transition-all transform hover:scale-125">
              <svg className="w-10 h-10" fill="currentColor" viewBox="0 0 20 20"><path d="M8.445 14.832A1 1 0 0010 14V6a1 1 0 00-1.555-.832l-6 4a1 1 0 000 1.664l6 4zM16.445 14.832A1 1 0 0018 14V6a1 1 0 00-1.555-.832l-6 4a1 1 0 000 1.664l6 4z"></path></svg>
@@ -491,6 +573,7 @@ const KaraokeStage: React.FC<KaraokeStageProps> = ({ song, settings, onExit, the
           <button onClick={() => seek(currentTime + 10)} className="text-gray-400 hover:text-white transition-all transform hover:scale-125">
              <svg className="w-10 h-10" fill="currentColor" viewBox="0 0 20 20"><path d="M4.555 5.168A1 1 0 003 6v8a1 1 0 001.555.832l6-4a1 1 0 000-1.664l-6-4zM11.555 5.168A1 1 0 0010 6v8a1 1 0 001.555.832l6-4a1 1 0 000-1.664l-6-4z"></path></svg>
           </button>
+        </div>
         </div>
 
         {/* Live score display when mic is enabled */}

@@ -112,6 +112,17 @@ describe('scanZips', () => {
     expect(r.unreadable).toBe(0);
   });
 
+  it('keeps the vocals and melody of a karaoke pack', async () => {
+    const r = await scanZips([file('Pack.zip', makeZip([
+      { name: 'Hello.mp3', method: 0 }, { name: 'Hello.lrc' }, { name: 'Hello.vocals.mp3', method: 0, data: 'voice' },
+      { name: 'Hello.melody.json', data: '{"format":"karaoke-melody","version":1,"step":0.02,"midi":[62.5]}' },
+      { name: 'other.json' },
+    ]))]);
+    expect(r.pairs).toHaveLength(1);
+    expect(await r.pairs[0].vocalsFile!.text()).toBe('voice');
+    expect([...r.pairs[0].melody!.midi]).toEqual([62.5]);
+  });
+
   it('leaves out a song it cannot unpack and keeps the others', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     const r = await scanZips([file('Pack.zip', makeZip([

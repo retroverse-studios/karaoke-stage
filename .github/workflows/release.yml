@@ -16,6 +16,15 @@ jobs:
       product-name: Karaoke Stage
       preflight-command: npm run typecheck && npm test
       updater: false
+      # The Apple Silicon app is built on an Intel Mac too: GitHub often has no
+      # Apple Silicon machine free, and then cancels the build
+      matrix: |
+        [
+          {"platform":"macos-15-intel","target":"aarch64-apple-darwin","args":"--target aarch64-apple-darwin"},
+          {"platform":"macos-15-intel","target":"x86_64-apple-darwin","args":"--target x86_64-apple-darwin"},
+          {"platform":"ubuntu-22.04","target":"","args":"--bundles deb,appimage"},
+          {"platform":"windows-latest","target":"","args":""}
+        ]
     secrets:
       APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
       APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}

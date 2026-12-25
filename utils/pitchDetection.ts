@@ -130,52 +130,41 @@ export function frequencyToNote(frequency: number): { note: string; octave: numb
 }
 
 /**
- * Calculate how "in tune" two frequencies are
- * Returns a value from 0 (completely off) to 1 (perfect match)
- * 
- * Uses semitone distance - within half a semitone is considered "in tune"
+ * Fold a distance in semitones into [-6, 6), so singing the right note an
+ * octave away (e.g. a male singer following a female guide vocal) counts as
+ * in tune.
  */
-/**
- * Semitone distance between two frequencies, folded modulo the octave into
- * [-6, 6): singing the right note an octave away (e.g. a male singer
- * following a female guide vocal) counts as in tune.
- */
-export function octaveFoldedSemitoneDiff(singerFreq: number, referenceFreq: number): number {
-  const diff = 12 * Math.log2(singerFreq / referenceFreq);
-  return ((diff + 6) % 12 + 12) % 12 - 6;
+export function octaveFoldedDifference(semitones: number): number {
+  return ((semitones + 6) % 12 + 12) % 12 - 6;
 }
 
-export function calculatePitchMatch(singerFreq: number, referenceFreq: number): number {
-  if (!singerFreq || !referenceFreq) return 0;
+/** Semitone distance between two frequencies, any octave */
+export function octaveFoldedSemitoneDiff(singerFreq: number, referenceFreq: number): number {
+  return octaveFoldedDifference(12 * Math.log2(singerFreq / referenceFreq));
+}
 
-  // Calculate semitone difference (octave-equivalent)
-  const semitoneDiff = Math.abs(octaveFoldedSemitoneDiff(singerFreq, referenceFreq));
-  
-  // Within 0.5 semitones = perfect (100%)
+/** How "in tune" a distance in semitones is, from 0 (completely off) to 1 (perfect match) */
+export function matchFromDifference(semitones: number): number {
+  const semitoneDiff = Math.abs(semitones);
+
+  // Within 0.5 semitones = 80-100%
   // 1 semitone off = 50%
   // 2+ semitones off = 0%
   if (semitoneDiff <= 0.5) {
     return 1 - (semitoneDiff / 0.5) * 0.2; // 80-100%
   } else if (semitoneDiff <= 1) {
-    return 0.8 - (semitoneDiff - 0.5) * 0.6; // 20-80%
+    return 0.8 - (semitoneDiff - 0.5) * 0.6; // 50-80%
   } else if (semitoneDiff <= 2) {
     return 0.2 - (semitoneDiff - 1) * 0.2; // 0-20%
   }
-  
+
   return 0;
 }
 
-/**
- * Calculate direction: is singer flat, sharp, or on pitch?
- * Returns: -1 (flat), 0 (on pitch), 1 (sharp)
- */
-export function getPitchDirection(singerFreq: number, referenceFreq: number): number {
-  if (!singerFreq || !referenceFreq) return 0;
-  
-  const semitoneDiff = octaveFoldedSemitoneDiff(singerFreq, referenceFreq);
-
-  if (Math.abs(semitoneDiff) < 0.3) return 0; // On pitch (within ~30 cents)
-  return semitoneDiff > 0 ? 1 : -1;
+/** Direction of a distance in semitones: -1 (flat), 0 (on pitch), 1 (sharp) */
+export function directionFromDifference(semitones: number): number {
+  if (Math.abs(semitones) < 0.3) return 0; // On pitch (within ~30 cents)
+  return semitones > 0 ? 1 : -1;
 }
 
 /**

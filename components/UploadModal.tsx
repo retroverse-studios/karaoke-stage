@@ -6,25 +6,44 @@
 
 import React, { useState, useRef, useEffect } from 'react';
 import { ThemeId, ThemeConfig } from '../types';
-import { pickAndScanFolder, pickAndScanZips, importSongPairs, isFolderPickerSupported, ImportProgress, ImportResult, SaveOutcome } from '../utils/folderImport';
+import { pickAndScanFolder, pickAndScanZips, importSongPairs, isFolderPickerSupported, ImportProgress, ImportResult, SaveOutcome, SongPair, SongUpdates } from '../utils/folderImport';
 import { isQuotaError, QUOTA_MESSAGE } from '../utils/storageHealth';
-import { showAlert } from '../utils/dialogs';
+import { showAlert, showConfirm } from '../utils/dialogs';
 import { songTitleFromFile } from '../utils/songTitle';
 
 interface UploadModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onBulkImport: (name: string, mp3File: File, lyricsFile: File, categories: ThemeId[]) => Promise<SaveOutcome>;
+  onBulkImport: (song: SongPair) => Promise<SaveOutcome>;
+  /** Give a song already in the library the files of a new copy */
+  onUpdateSong: (song: SongPair) => Promise<void>;
   allThemes: Record<string, ThemeConfig>;
   activeTheme: ThemeConfig;
   currentThemeId: ThemeId;
   isDark: boolean;
 }
 
+/** Offer the new files to songs that are already in the library */
+function confirmUpdates(songs: SongPair[]): Promise<boolean> {
+  const one = songs.length === 1;
+  const names = songs.slice(0, 5).map(s => s.name).join('\n');
+  const more = songs.length > 5 ? `\nand ${songs.length - 5} more` : '';
+  const extras = [
+    songs.some(s => s.vocalsFile) && 'a vocal volume slider',
+    songs.some(s => s.melody) && 'melody scoring'
+  ].filter(Boolean).join(' and ');
+  return showConfirm(
+    `${one ? 'This song is' : `These ${songs.length} songs are`} already in your library, but the new files add ${extras}:\n${names}${more}\n\n`
+    + `Update ${one ? 'it' : 'them'}? This replaces the music and lyrics too. Titles and categories stay.`,
+    'Update'
+  );
+}
+
 const UploadModal: React.FC<UploadModalProps> = ({
   isOpen,
   onClose,
   onBulkImport,
+  onUpdateSong,
   allThemes,
   activeTheme,
   currentThemeId,
@@ -93,7 +112,12 @@ const UploadModal: React.FC<UploadModalProps> = ({
       const title = uploadTitle.trim() || songTitleFromFile(audio.name);
 
       // Call parent's bulk import which handles storage
-      const outcome = await onBulkImport(title, audio, lyrics, effectiveCategories);
+      const outcome = await onBulkImport({
+        name: title,
+        mp3File: audio,
+        lyricsFile: lyrics,
+        suggestedCategories: effectiveCategories
+      });
 
       if (outcome === 'added') {
         setStagedFiles({});
@@ -144,7 +168,8 @@ const UploadModal: React.FC<UploadModalProps> = ({
       }
 
       // Step 2: Import the pairs
-      const result = await importSongPairs(pairs, onBulkImport, setImportProgress);
+      const updates: SongUpdates = { confirm: confirmUpdates, save: onUpdateSong };
+      const result = await importSongPairs(pairs, onBulkImport, updates, setImportProgress);
 
       setImportResult(result);
       setImportProgress(null);
@@ -246,6 +271,9 @@ const UploadModal: React.FC<UploadModalProps> = ({
                   {importResult.categorized} auto-categorized, {importResult.uncategorized}{' '}
                   {currentThemeId === 'classic' ? 'without a category (see All Songs)' : `added to ${activeTheme.name}`}
                 </div>
+                {importResult.updated > 0 && (
+                  <div>{importResult.updated} already in your library (updated)</div>
+                )}
                 {importResult.duplicates > 0 && (
                   <div className="text-yellow-500">{importResult.duplicates} already in your library (skipped)</div>
                 )}

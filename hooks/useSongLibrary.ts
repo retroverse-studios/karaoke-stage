@@ -7,9 +7,41 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { Song, ThemeId } from '../types';
-import { storage, SongMetadata } from '../services';
+import { storage, SongMetadata, SongContent } from '../services';
 import { detectFormat, readLyrics } from '../formats';
 import { showAlert } from '../utils/dialogs';
+import type { Melody } from '../utils/melody';
+
+/** A song's files, as chosen by the user */
+export interface SongFiles {
+  audioFile: File;
+  lyricsFile: File;
+  vocalsFile?: File;
+  melody?: Melody;
+}
+
+/**
+ * The file's bytes, apart from the file they came from. WebKit (Safari and
+ * the Mac app) sometimes stores a whole ZIP in place of a song inside it.
+ */
+async function copyOf(file: File): Promise<Blob> {
+  return new Blob([await file.arrayBuffer()], { type: file.type });
+}
+
+async function readContent(files: SongFiles): Promise<SongContent> {
+  const format = detectFormat(files.lyricsFile.name);
+  if (!format) {
+    throw new Error(`Unsupported lyrics file: ${files.lyricsFile.name}`);
+  }
+  return {
+    duration: 0,
+    audioBlob: await copyOf(files.audioFile),
+    lyricsFormat: format,
+    lyricsData: readLyrics(format, new Uint8Array(await files.lyricsFile.arrayBuffer())),
+    vocalsBlob: files.vocalsFile && await copyOf(files.vocalsFile),
+    melody: files.melody,
+  };
+}
 
 export interface UseSongLibraryReturn {
   /** All songs in the library (metadata only) */
@@ -31,12 +63,9 @@ export interface UseSongLibraryReturn {
   /** Change song categories */
   changeSongCategories: (id: string, themeIds: ThemeId[]) => Promise<void>;
   /** Add a new song (returns metadata) */
-  addSong: (data: {
-    title: string;
-    audioFile: File;
-    lyricsFile: File;
-    themeIds: ThemeId[];
-  }) => Promise<SongMetadata>;
+  addSong: (data: SongFiles & { title: string; themeIds: ThemeId[] }) => Promise<SongMetadata>;
+  /** Replace a song's files; its title and categories stay */
+  updateSongFiles: (id: string, files: SongFiles) => Promise<SongMetadata>;
 }
 
 export function useSongLibrary(): UseSongLibraryReturn {
@@ -142,30 +171,23 @@ export function useSongLibrary(): UseSongLibraryReturn {
     }
   }, [resyncAfterFailure]);
 
-  const addSong = useCallback(async (data: {
-    title: string;
-    audioFile: File;
-    lyricsFile: File;
-    themeIds: ThemeId[];
-  }): Promise<SongMetadata> => {
-    const format = detectFormat(data.lyricsFile.name);
-    if (!format) {
-      throw new Error(`Unsupported lyrics file: ${data.lyricsFile.name}`);
-    }
-
-    const lyricsData = readLyrics(format, new Uint8Array(await data.lyricsFile.arrayBuffer()));
-
+  const addSong = useCallback(async (
+    data: SongFiles & { title: string; themeIds: ThemeId[] }
+  ): Promise<SongMetadata> => {
     const metadata = await storage.saveSong({
+      ...await readContent(data),
       title: data.title,
-      duration: 0,
-      audioBlob: data.audioFile,
-      lyricsFormat: format,
-      lyricsData,
       isCustom: true,
       themeIds: data.themeIds
     });
 
     setSongs(prev => [metadata, ...prev]);
+    return metadata;
+  }, []);
+
+  const updateSongFiles = useCallback(async (id: string, files: SongFiles): Promise<SongMetadata> => {
+    const metadata = await storage.updateSongContent(id, await readContent(files));
+    setSongs(prev => prev.map(s => s.id === id ? metadata : s));
     return metadata;
   }, []);
 
@@ -179,6 +201,7 @@ export function useSongLibrary(): UseSongLibraryReturn {
     deleteSong,
     renameSong,
     changeSongCategories,
-    addSong
+    addSong,
+    updateSongFiles
   };
 }

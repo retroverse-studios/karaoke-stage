@@ -6,15 +6,23 @@
  */
 
 import { Song, ThemeId, LyricsFormat } from '../types';
+import type { Melody } from '../utils/melody';
 
-/** Song data as stored in the database (includes binary blobs) */
-export interface StoredSong {
-  id: string;
-  title: string;
+/** What came from the song's files */
+export interface SongContent {
   duration: number;
   audioBlob: Blob | File;
   lyricsFormat: LyricsFormat;
   lyricsData: Uint8Array | string;
+  /** The lead vocals on their own. When present, audioBlob has none */
+  vocalsBlob?: Blob | File;
+  melody?: Melody;
+}
+
+/** Song data as stored in the database (includes binary blobs) */
+export interface StoredSong extends SongContent {
+  id: string;
+  title: string;
   cdgData?: Uint8Array;  // Legacy field for backwards compatibility
   isCustom: boolean;
   themeIds: ThemeId[];
@@ -29,6 +37,8 @@ export interface SongMetadata {
   isCustom: boolean;
   themeIds: ThemeId[];
   lyricsFormat: LyricsFormat;
+  hasVocals: boolean;
+  hasMelody: boolean;
 }
 
 /** Song data ready for playback (with URLs and binary data) */
@@ -50,6 +60,9 @@ export interface StorageService {
   /** Save a new song */
   saveSong(song: Omit<StoredSong, 'id'> & { id?: string }): Promise<SongMetadata>;
   
+  /** Replace what came from the song's files; its title and categories stay */
+  updateSongContent(id: string, content: SongContent): Promise<SongMetadata>;
+
   /** Update song title */
   updateSongTitle(id: string, title: string): Promise<void>;
   

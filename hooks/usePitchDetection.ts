@@ -2,11 +2,13 @@
  * usePitchDetection Hook
  * 
  * Manages microphone input and real-time pitch detection.
- * Compares singer's pitch to reference audio and tracks scoring.
+ * Compares singer's pitch to the song's melody, or to the backing track when
+ * the song has no melody file, and tracks scoring.
  */
 
 import { useState, useRef, useCallback, useEffect } from 'react';
-import { detectPitch, calculatePitchMatch, getPitchDirection } from '../utils/pitchDetection';
+import { detectPitch, octaveFoldedSemitoneDiff, matchFromDifference, directionFromDifference } from '../utils/pitchDetection';
+import { Melody, melodyDifference } from '../utils/melody';
 import { StreakCounter } from '../utils/streak';
 
 export interface PitchState {
@@ -50,6 +52,10 @@ export interface UsePitchDetectionReturn {
   disableMic: () => void;
   /** Connect reference audio element for comparison; false if it couldn't be */
   connectReferenceAudio: (audioElement: HTMLAudioElement) => boolean;
+  /** Compare with sound that already plays through getAudioContext's context */
+  listenToReference: (output: AudioNode) => void;
+  /** The one context that everything here runs in */
+  getAudioContext: () => AudioContext;
   /** How loud the connected reference audio plays (0-1); scoring is unaffected */
   setReferenceVolume: (volume: number) => void;
   /** Reset stats (call at start of song) */
@@ -60,8 +66,23 @@ export interface UsePitchDetectionReturn {
 
 const STREAK_THRESHOLD_FOR_CONFETTI = 10; // Trigger confetti every 10 good notes in a row
 const IN_TUNE_THRESHOLD = 0.7; // 70% match = "in tune"
+/**
+ * A melody is measured from a recording, with its slides and vibrato, so it
+ * is matched more loosely: one semitone off is just in tune.
+ */
+const MELODY_TOLERANCE = 1.5;
 
-export function usePitchDetection(): UsePitchDetectionReturn {
+export interface MelodySource {
+  melody: Melody;
+  /** Position being heard, in seconds, or null while the song isn't playing */
+  getTime: () => number | null;
+}
+
+export function usePitchDetection(melodySource: MelodySource | null): UsePitchDetectionReturn {
+  // In a ref because the analysis loop is created once and must see changes
+  const melodySourceRef = useRef(melodySource);
+  melodySourceRef.current = melodySource;
+
   const [pitch, setPitch] = useState<PitchState>({
     singerPitch: null,
     referencePitch: null,
@@ -240,6 +261,14 @@ export function usePitchDetection(): UsePitchDetectionReturn {
     }
   }, [getAudioContext]);
 
+  const listenToReference = useCallback((output: AudioNode) => {
+    refAnalyserRef.current?.disconnect();
+    const analyser = output.context.createAnalyser();
+    analyser.fftSize = 2048;
+    output.connect(analyser);
+    refAnalyserRef.current = analyser;
+  }, []);
+
   const setReferenceVolume = useCallback((volume: number) => {
     if (refGainRef.current) refGainRef.current.gain.value = volume;
   }, []);
@@ -254,6 +283,7 @@ export function usePitchDetection(): UsePitchDetectionReturn {
       const micAnalyser = micAnalyserRef.current;
       const refAnalyser = refAnalyserRef.current;
       const audioContext = audioContextRef.current;
+      const melodySource = melodySourceRef.current;
       
       if (!micAnalyser || !audioContext) {
         animationFrameRef.current = requestAnimationFrame(analyze);
@@ -268,9 +298,9 @@ export function usePitchDetection(): UsePitchDetectionReturn {
       micAnalyser.getFloatTimeDomainData(micBuffer);
       const singerPitch = detectPitch(micBuffer, audioContext.sampleRate);
 
-      // Get reference pitch (if available)
+      // Get reference pitch (if available, and there is no melody to use)
       let referencePitch: number | null = null;
-      if (refAnalyser) {
+      if (refAnalyser && !melodySource) {
         if (!refBufferRef.current || refBufferRef.current.length !== refAnalyser.fftSize) {
           refBufferRef.current = new Float32Array(refAnalyser.fftSize);
         }
@@ -282,23 +312,31 @@ export function usePitchDetection(): UsePitchDetectionReturn {
       // Calculate match score and direction
       let matchScore = 0;
       let direction = 0;
+      let difference: number | null = null;
       
-      if (singerPitch && referencePitch) {
-        matchScore = calculatePitchMatch(singerPitch, referencePitch);
-        direction = getPitchDirection(singerPitch, referencePitch);
+      if (singerPitch && melodySource) {
+        const time = melodySource.getTime();
+        if (time !== null) difference = melodyDifference(melodySource.melody, time, singerPitch);
+        if (difference !== null) difference /= MELODY_TOLERANCE;
+      } else if (singerPitch && referencePitch) {
+        difference = octaveFoldedSemitoneDiff(singerPitch, referencePitch);
+      }
+      if (difference !== null) {
+        matchScore = matchFromDifference(difference);
+        direction = directionFromDifference(difference);
       }
       
       const isInTune = matchScore >= IN_TUNE_THRESHOLD;
       const streak = streakRef.current;
-      const frame = !singerPitch || !referencePitch ? 'quiet' : isInTune ? 'hit' : 'miss';
+      const frame = difference === null ? 'quiet' : isInTune ? 'hit' : 'miss';
       const noteCompleted = streak.update(frame, elapsedMs);
       if (noteCompleted && streak.notes % STREAK_THRESHOLD_FOR_CONFETTI === 0) {
         streakConfettiCallbackRef.current?.();
       }
 
-      // Count stats — only when both singer and backing track have a detectable
-      // pitch; scoring instrumental/no-reference passages would penalize the singer
-      if (singerPitch && referencePitch) {
+      // Count stats — only when there is both a singer and a note to compare;
+      // scoring instrumental/no-reference passages would penalize the singer
+      if (difference !== null) {
         statsAccumRef.current.total++;
         if (isInTune) statsAccumRef.current.inTune++;
       }
@@ -378,6 +416,8 @@ export function usePitchDetection(): UsePitchDetectionReturn {
     enableMic,
     disableMic,
     connectReferenceAudio,
+    listenToReference,
+    getAudioContext,
     setReferenceVolume,
     resetStats,
     onStreakConfetti,

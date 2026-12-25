@@ -16,9 +16,11 @@ import { ThemeId, ThemeConfig } from './types';
 import { SongMetadata } from './services';
 import { useSettings } from './hooks/useSettings';
 import { useSongLibrary } from './hooks/useSongLibrary';
-import { SaveOutcome } from './utils/folderImport';
+import { SaveOutcome, SongPair } from './utils/folderImport';
 import { requestPersistentStorage } from './utils/storageHealth';
 import { isUpdateReady, subscribeUpdateReady } from './utils/offline';
+
+const titleKey = (title: string) => title.trim().toLowerCase();
 
 const App: React.FC = () => {
   // Use extracted hooks
@@ -42,7 +44,8 @@ const App: React.FC = () => {
     deleteSong,
     renameSong,
     changeSongCategories,
-    addSong
+    addSong,
+    updateSongFiles
   } = useSongLibrary();
 
   // Local UI state
@@ -68,43 +71,58 @@ const App: React.FC = () => {
     }).sort((a, b) => a.title.localeCompare(b.title, undefined, { numeric: true, sensitivity: 'base' }));
   }, [searchTerm, songs, settings.themeId]);
 
-  // Case-insensitive set of existing titles for duplicate detection during
+  // Existing songs by title, ignoring case, for duplicate detection during
   // import. A ref (updated on every songs change) because a bulk import loop
   // would otherwise read the stale `songs` state captured at its start.
-  const knownTitlesRef = useRef<Set<string>>(new Set());
+  const knownSongsRef = useRef<Map<string, SongMetadata>>(new Map());
   useEffect(() => {
-    knownTitlesRef.current = new Set(songs.map(s => s.title.trim().toLowerCase()));
+    knownSongsRef.current = new Map(songs.map(s => [titleKey(s.title), s]));
   }, [songs]);
 
   // Handler for every import path (used by UploadModal). Duplicates (same
   // title, case-insensitive) are reported, not saved; storage failures throw
   // so callers can tell a full disk from an existing song.
-  const handleBulkImport = async (
-    name: string,
-    mp3File: File,
-    lyricsFile: File,
-    categories: ThemeId[]
-  ): Promise<SaveOutcome> => {
-    const titleKey = name.trim().toLowerCase();
-    if (knownTitlesRef.current.has(titleKey)) {
-      return 'duplicate';
+  const handleBulkImport = async (song: SongPair): Promise<SaveOutcome> => {
+    const known = knownSongsRef.current.get(titleKey(song.name));
+    if (known) {
+      // An update replaces all the files, so it mustn't lose one either
+      const adds = (song.vocalsFile && !known.hasVocals) || (song.melody && !known.hasMelody);
+      const loses = (known.hasVocals && !song.vocalsFile) || (known.hasMelody && !song.melody);
+      return adds && !loses ? 'updatable' : 'duplicate';
     }
+    const categories = song.suggestedCategories;
     // With nothing suggested, use the category being browsed. "All Songs" is
     // not a category, so from there the song stays uncategorized
     const themeIds: ThemeId[] = categories.length > 0
       ? categories
       : settings.themeId === 'classic' ? [] : [settings.themeId];
 
-    await addSong({
-      title: name,
-      audioFile: mp3File,
-      lyricsFile,
+    const added = await addSong({
+      title: song.name,
+      audioFile: song.mp3File,
+      lyricsFile: song.lyricsFile,
+      vocalsFile: song.vocalsFile,
+      melody: song.melody,
       themeIds
     });
-    knownTitlesRef.current.add(titleKey);
+    knownSongsRef.current.set(titleKey(song.name), added);
     // The library now holds data worth keeping: ask the browser not to evict it
     void requestPersistentStorage();
     return 'added';
+  };
+
+  // Files from one recording belong together: the MP3 beside a vocals file
+  // has no lead vocal, and a melody follows its own MP3. So replace them all
+  const handleUpdateSong = async (song: SongPair): Promise<void> => {
+    const known = knownSongsRef.current.get(titleKey(song.name));
+    if (!known) return;
+    const updated = await updateSongFiles(known.id, {
+      audioFile: song.mp3File,
+      lyricsFile: song.lyricsFile,
+      vocalsFile: song.vocalsFile,
+      melody: song.melody
+    });
+    knownSongsRef.current.set(titleKey(song.name), updated);
   };
 
   // Settings updates that delete a custom category must also strip that id
@@ -304,6 +322,7 @@ const App: React.FC = () => {
               onExit={clearCurrentSong} 
               theme={activeTheme}
               onConfetti={triggerConfetti}
+              onVocalVolumeChange={(vocalVolume) => setSettings(prev => ({ ...prev, vocalVolume }))}
             />
           </ErrorBoundary>
         )}
@@ -329,6 +348,7 @@ const App: React.FC = () => {
         isOpen={isUploading}
         onClose={() => setIsUploading(false)}
         onBulkImport={handleBulkImport}
+        onUpdateSong={handleUpdateSong}
         allThemes={allThemes}
         activeTheme={activeTheme}
         currentThemeId={settings.themeId}

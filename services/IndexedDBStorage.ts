@@ -8,6 +8,7 @@ import { ThemeId } from '../types';
 import { 
   StorageService, 
   StoredSong, 
+  SongContent,
   SongMetadata, 
   PlayableSong,
   generateSongId 
@@ -16,6 +17,20 @@ import {
 // Note: Keeping legacy DB name for backwards compatibility with existing installations
 const DB_NAME = 'MerryMelodiesDB_v1';
 const STORE_NAME = 'songs';
+
+/** What the library lists about a stored song. Older records lack some fields */
+function metadataOf(s: StoredSong): SongMetadata {
+  return {
+    id: s.id,
+    title: s.title,
+    duration: s.duration || 0,
+    isCustom: s.isCustom ?? true,
+    themeIds: s.themeIds || (s.themeId ? [s.themeId] : ['christmas']),
+    lyricsFormat: s.lyricsFormat || 'cdg',
+    hasVocals: !!s.vocalsBlob,
+    hasMelody: !!s.melody,
+  };
+}
 
 /** IndexedDB implementation of StorageService */
 class IndexedDBStorage implements StorageService {
@@ -59,15 +74,7 @@ class IndexedDBStorage implements StorageService {
       const request = store.getAll();
 
       request.onsuccess = () => {
-        const songs: SongMetadata[] = request.result.map((s: StoredSong & { themeId?: ThemeId }) => ({
-          id: s.id,
-          title: s.title,
-          duration: s.duration || 0,
-          isCustom: s.isCustom ?? true,
-          themeIds: s.themeIds || (s.themeId ? [s.themeId] : ['christmas']),
-          lyricsFormat: s.lyricsFormat || 'cdg',
-        }));
-        resolve(songs);
+        resolve(request.result.map(metadataOf));
       };
 
       request.onerror = () => reject(request.error);
@@ -91,14 +98,11 @@ class IndexedDBStorage implements StorageService {
         }
 
         resolve({
-          id: s.id,
-          title: s.title,
-          duration: s.duration || 0,
-          isCustom: s.isCustom ?? true,
-          themeIds: s.themeIds || (s.themeId ? [s.themeId] : ['christmas']),
+          ...metadataOf(s as StoredSong),
           audioUrl: s.audioBlob ? URL.createObjectURL(s.audioBlob) : '',
           audioBlob: s.audioBlob,
-          lyricsFormat: s.lyricsFormat || 'cdg',
+          vocalsBlob: s.vocalsBlob,
+          melody: s.melody,
           lyricsData: s.lyricsData || s.cdgData,  // Support legacy cdgData field
           cdgData: s.cdgData,  // Keep for backwards compatibility
         });
@@ -125,18 +129,39 @@ class IndexedDBStorage implements StorageService {
       const store = transaction.objectStore(STORE_NAME);
       store.put(persistentData);
 
-      transaction.oncomplete = () => {
-        const metadata: SongMetadata = {
-          id,
-          title: songData.title,
-          duration: songData.duration,
-          isCustom: songData.isCustom,
-          themeIds: songData.themeIds,
-          lyricsFormat: songData.lyricsFormat,
+      transaction.oncomplete = () => resolve(metadataOf(persistentData));
+
+      transaction.onerror = () => reject(transaction.error ?? new DOMException('The browser cancelled the save', 'AbortError'));
+      // Quota errors abort the transaction at commit without a request error
+      transaction.onabort = () => reject(transaction.error ?? new DOMException('The browser cancelled the save', 'AbortError'));
+    });
+  }
+
+  async updateSongContent(id: string, content: SongContent): Promise<SongMetadata> {
+    const db = this.getDB();
+
+    return new Promise((resolve, reject) => {
+      const transaction = db.transaction(STORE_NAME, 'readwrite');
+      const store = transaction.objectStore(STORE_NAME);
+      const request = store.get(id);
+      let updated: StoredSong | undefined;
+
+      request.onsuccess = () => {
+        if (!request.result) return;
+        updated = {
+          ...request.result as StoredSong,
+          // Named, so that a file the new content lacks doesn't linger
+          vocalsBlob: undefined,
+          melody: undefined,
+          cdgData: undefined,
+          ...content,
         };
-        resolve(metadata);
+        store.put(updated);
       };
 
+      transaction.oncomplete = () => updated
+        ? resolve(metadataOf(updated))
+        : reject(new Error('The song is no longer in the library'));
       transaction.onerror = () => reject(transaction.error ?? new DOMException('The browser cancelled the save', 'AbortError'));
       // Quota errors abort the transaction at commit without a request error
       transaction.onabort = () => reject(transaction.error ?? new DOMException('The browser cancelled the save', 'AbortError'));
