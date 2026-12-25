@@ -1,0 +1,502 @@
+[
+ {
+  "id": "christmas",
+  "name": "Christmas",
+  "emoji": "🎄",
+  "bytes": 6664494,
+  "songs": [
+   {
+    "title": "Jingle Bells",
+    "categories": [
+     "christmas"
+    ]
+   },
+   {
+    "title": "Deck the Halls",
+    "categories": [
+     "christmas"
+    ]
+   },
+   {
+    "title": "Good King Wenceslas",
+    "categories": [
+     "christmas"
+    ]
+   },
+   {
+    "title": "Silent Night",
+    "categories": [
+     "christmas"
+    ]
+   },
+   {
+    "title": "Hark! The Herald Angels Sing",
+    "categories": [
+     "christmas"
+    ]
+   },
+   {
+    "title": "Deck the Den",
+    "categories": [
+     "christmas"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "seasonal",
+  "name": "Easter and Halloween",
+  "emoji": "🎃",
+  "bytes": 1619538,
+  "songs": [
+   {
+    "title": "Easter Egg Hunt",
+    "categories": [
+     "easter"
+    ]
+   },
+   {
+    "title": "Halloween on Hallow Hill",
+    "categories": [
+     "halloween"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "birthday-party",
+  "name": "Birthday and Party",
+  "emoji": "🎂",
+  "bytes": 4938757,
+  "songs": [
+   {
+    "title": "Happy Birthday to You",
+    "categories": [
+     "birthday"
+    ]
+   },
+   {
+    "title": "For He's a Jolly Good Fellow",
+    "categories": [
+     "birthday",
+     "party"
+    ]
+   },
+   {
+    "title": "Auld Lang Syne",
+    "categories": [
+     "party"
+    ]
+   },
+   {
+    "title": "Pop Goes the Weasel",
+    "categories": [
+     "kids"
+    ]
+   },
+   {
+    "title": "Here We Go Round the Mulberry Bush",
+    "categories": [
+     "kids"
+    ]
+   },
+   {
+    "title": "When the Saints Go Marching In",
+    "categories": [
+     "party"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "nursery-rhymes",
+  "name": "Nursery Rhymes",
+  "emoji": "🐑",
+  "bytes": 7776799,
+  "songs": [
+   {
+    "title": "Twinkle, Twinkle, Little Star",
+    "categories": [
+     "kids"
+    ]
+   },
+   {
+    "title": "Mary Had a Little Lamb",
+    "categories": [
+     "kids"
+    ]
+   },
+   {
+    "title": "Row, Row, Row Your Boat",
+    "categories": [
+     "kids"
+    ]
+   },
+   {
+    "title": "Hickory Dickory Dock",
+    "categories": [
+     "kids"
+    ]
+   },
+   {
+    "title": "Frere Jacques",
+    "categories": [
+     "kids"
+    ]
+   },
+   {
+    "title": "Old MacDonald Had a Farm",
+    "categories": [
+     "kids"
+    ]
+   },
+   {
+    "title": "London Bridge Is Falling Down",
+    "categories": [
+     "kids"
+    ]
+   },
+   {
+    "title": "Humpty Dumpty",
+    "categories": [
+     "kids"
+    ]
+   },
+   {
+    "title": "Baa, Baa, Black Sheep",
+    "categories": [
+     "kids"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "lullabies",
+  "name": "Lullabies",
+  "emoji": "🌙",
+  "bytes": 6684470,
+  "songs": [
+   {
+    "title": "Brahms' Lullaby",
+    "categories": [
+     "kids"
+    ]
+   },
+   {
+    "title": "Rock-a-bye, Baby",
+    "categories": [
+     "kids"
+    ]
+   },
+   {
+    "title": "All Through the Night",
+    "categories": [
+     "kids"
+    ]
+   },
+   {
+    "title": "Sweet and Low",
+    "categories": [
+     "kids"
+    ]
+   },
+   {
+    "title": "Golden Slumbers",
+    "categories": [
+     "kids"
+    ]
+   },
+   {
+    "title": "Sleep, Baby, Sleep",
+    "categories": [
+     "kids"
+    ]
+   },
+   {
+    "title": "Bye, Baby Bunting",
+    "categories": [
+     "kids"
+    ]
+   },
+   {
+    "title": "Fais dodo",
+    "categories": [
+     "kids"
+    ]
+   },
+   {
+    "title": "Lavender's Blue",
+    "categories": [
+     "kids"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "campfire",
+  "name": "Campfire and Folk",
+  "emoji": "🔥",
+  "bytes": 6728612,
+  "songs": [
+   {
+    "title": "Oh My Darling, Clementine",
+    "categories": []
+   },
+   {
+    "title": "Home on the Range",
+    "categories": []
+   },
+   {
+    "title": "Low Bridge, Everybody Down",
+    "categories": []
+   },
+   {
+    "title": "On Top of Old Smoky",
+    "categories": []
+   },
+   {
+    "title": "Red River Valley",
+    "categories": []
+   },
+   {
+    "title": "Down in the Valley",
+    "categories": []
+   },
+   {
+    "title": "This Old Man",
+    "categories": [
+     "kids"
+    ]
+   },
+   {
+    "title": "She'll Be Coming Round the Mountain",
+    "categories": [
+     "kids"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "music-hall",
+  "name": "Music Hall",
+  "emoji": "🎩",
+  "bytes": 6051249,
+  "songs": [
+   {
+    "title": "Daisy Bell",
+    "categories": [
+     "love"
+    ]
+   },
+   {
+    "title": "Oh! I Do Like to Be Beside the Seaside",
+    "categories": []
+   },
+   {
+    "title": "In the Good Old Summer Time",
+    "categories": [
+     "love"
+    ]
+   },
+   {
+    "title": "Waiting at the Church",
+    "categories": []
+   }
+  ]
+ },
+ {
+  "id": "around-the-world",
+  "name": "Around the World",
+  "emoji": "🌍",
+  "bytes": 7768215,
+  "songs": [
+   {
+    "title": "Sur le Pont d'Avignon",
+    "categories": [
+     "kids"
+    ]
+   },
+   {
+    "title": "Funiculi, Funicula",
+    "categories": []
+   },
+   {
+    "title": "Sakura Sakura",
+    "categories": []
+   },
+   {
+    "title": "Alouette",
+    "categories": [
+     "kids"
+    ]
+   },
+   {
+    "title": "Molly Malone",
+    "categories": []
+   },
+   {
+    "title": "Muss i denn",
+    "categories": []
+   },
+   {
+    "title": "Santa Lucia",
+    "categories": []
+   },
+   {
+    "title": "La Cucaracha",
+    "categories": [
+     "party"
+    ]
+   },
+   {
+    "title": "Loch Lomond",
+    "categories": []
+   }
+  ]
+ },
+ {
+  "id": "bush-songs",
+  "name": "Australian Bush Songs",
+  "emoji": "🦘",
+  "bytes": 6785710,
+  "songs": [
+   {
+    "title": "Waltzing Matilda",
+    "categories": []
+   },
+   {
+    "title": "Click Go the Shears",
+    "categories": []
+   },
+   {
+    "title": "Botany Bay",
+    "categories": []
+   },
+   {
+    "title": "Bound for South Australia",
+    "categories": []
+   }
+  ]
+ },
+ {
+  "id": "marching",
+  "name": "Marching Songs",
+  "emoji": "🥁",
+  "bytes": 4498792,
+  "songs": [
+   {
+    "title": "When Johnny Comes Marching Home",
+    "categories": []
+   },
+   {
+    "title": "The Grand Old Duke of York",
+    "categories": [
+     "kids"
+    ]
+   },
+   {
+    "title": "The British Grenadiers",
+    "categories": []
+   },
+   {
+    "title": "Yankee Doodle",
+    "categories": [
+     "kids"
+    ]
+   },
+   {
+    "title": "It's a Long Way to Tipperary",
+    "categories": []
+   },
+   {
+    "title": "Over There",
+    "categories": []
+   }
+  ]
+ },
+ {
+  "id": "hymns",
+  "name": "Hymns and Spirituals",
+  "emoji": "🕊️",
+  "bytes": 9231020,
+  "songs": [
+   {
+    "title": "Amazing Grace",
+    "categories": []
+   },
+   {
+    "title": "All Things Bright and Beautiful",
+    "categories": []
+   },
+   {
+    "title": "Michael, Row the Boat Ashore",
+    "categories": []
+   },
+   {
+    "title": "Swing Low, Sweet Chariot",
+    "categories": []
+   },
+   {
+    "title": "Abide with Me",
+    "categories": []
+   },
+   {
+    "title": "Go Tell It on the Mountain",
+    "categories": [
+     "christmas"
+    ]
+   },
+   {
+    "title": "Down by the Riverside",
+    "categories": []
+   },
+   {
+    "title": "The Battle Hymn of the Republic",
+    "categories": []
+   }
+  ]
+ },
+ {
+  "id": "originals",
+  "name": "RetroVerse Originals",
+  "emoji": "✨",
+  "bytes": 4396903,
+  "songs": [
+   {
+    "title": "The Odd Sock",
+    "categories": [
+     "kids"
+    ]
+   },
+   {
+    "title": "Rain on the Roof",
+    "categories": [
+     "kids"
+    ]
+   },
+   {
+    "title": "Pass It On",
+    "categories": [
+     "kids",
+     "party"
+    ]
+   },
+   {
+    "title": "Toast It Slow",
+    "categories": []
+   },
+   {
+    "title": "Sleepy House",
+    "categories": [
+     "kids"
+    ]
+   },
+   {
+    "title": "The Tidy-Up March",
+    "categories": [
+     "kids"
+    ]
+   }
+  ]
+ }
+]

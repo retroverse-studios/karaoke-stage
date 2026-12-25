@@ -11,6 +11,7 @@ A modern, themed karaoke player supporting CDG+MP3 and LRC formats. Built with R
 - **Singing Score** - Optional microphone pitch detection compares your singing to the song's melody in real time (or to the backing track, for songs with no melody file), with a live pitch meter, streak confetti, and an end-of-song score
 - **Themed Categories** - Organize songs by occasion: Christmas, Easter, Birthday, Halloween, Romance, Kids, Neon Party, and more
 - **Custom Categories** - Create your own categories with custom names, emojis, colors, and particle effects
+- **Free Songs** - 77 songs to sing right away: carols, nursery rhymes, folk songs, music hall and more
 - **Bulk Import** - Import entire folders or ZIP files of karaoke songs with automatic MP3+CDG/LRC pair detection
 - **Auto-Categorization** - Smart keyword matching automatically suggests categories based on song titles
 - **Dark/Light Mode** - Toggle between dark and light themes
@@ -63,6 +64,27 @@ npm test            # unit tests (vitest)
 3. **ZIP Import**: Click "Select ZIP" and choose one or more ZIP files, such as the karaoke packs [VoxSplit](https://github.com/michael-borck/voxsplit) makes from an ordinary song. Safari may unzip a download by itself; use "Select Folder" for that
 4. **Single Upload**: Select an MP3 and a CDG or LRC file, enter a title, and choose categories
 
+### Free Songs
+
+**"Browse free songs"**, in an empty library and in the Add Song window, offers 77 songs in 12 packs. Add one pack or all of them (73 MB):
+
+| Pack | Songs | Such as |
+|------|-------|---------|
+| Christmas | 6 | Jingle Bells, Deck the Halls, Good King Wenceslas |
+| Easter and Halloween | 2 | Easter Egg Hunt, Halloween on Hallow Hill |
+| Birthday and Party | 6 | Happy Birthday to You, For He's a Jolly Good Fellow, Auld Lang Syne |
+| Nursery Rhymes | 9 | Twinkle, Twinkle, Little Star, Mary Had a Little Lamb, Row, Row, Row Your Boat |
+| Lullabies | 9 | Brahms' Lullaby, Rock-a-bye, Baby, All Through the Night |
+| Campfire and Folk | 8 | Oh My Darling, Clementine, Home on the Range, Low Bridge, Everybody Down |
+| Music Hall | 4 | Daisy Bell, Oh! I Do Like to Be Beside the Seaside, In the Good Old Summer Time |
+| Around the World | 9 | Sur le Pont d'Avignon, Funiculi, Funicula, Sakura Sakura |
+| Australian Bush Songs | 4 | Waltzing Matilda, Click Go the Shears, Botany Bay |
+| Marching Songs | 6 | When Johnny Comes Marching Home, The Grand Old Duke of York, The British Grenadiers |
+| Hymns and Spirituals | 8 | Amazing Grace, All Things Bright and Beautiful, Michael, Row the Boat Ashore |
+| RetroVerse Originals | 6 | The Odd Sock, Rain on the Roof, Pass It On |
+
+They have synthesised backing with a guide tune, timed lyrics, and a melody for the singing score. The web app downloads a pack only when you add it, and then keeps it for offline use; the desktop app has them all inside. Nearly all are old songs in the public domain. The RetroVerse Originals, *Deck the Den*'s words and the two songs in Easter and Halloween are the studio's own. `CREDITS.txt` in each [pack](public/song-packs) says where every tune and its words come from.
+
 ### Supported Formats
 
 | Format | Description | File Types |
@@ -85,15 +107,17 @@ A pack from [VoxSplit](https://github.com/michael-borck/voxsplit) can hold two m
 
 If a song is already in your library without these files, importing the pack offers to update it. That replaces the song's music and lyrics too; its title and categories stay.
 
-### Making Christmas Carols
+### Making Your Own Songs
 
-`tools/make_carols.py` makes seven Christmas songs, each an MP3 with syllable-timed LRC lyrics, from the songbook of [Two Voices](https://github.com/retroverse-studios/two-voices). It needs Python with numpy, ffmpeg, and a copy of Two Voices next to this folder:
+`tools/make_songs.py` makes songs, each an MP3 with syllable-timed LRC lyrics and a melody file, from the songbook of [Two Voices](https://github.com/retroverse-studios/two-voices). It needs Python with numpy, ffmpeg, and a copy of Two Voices next to this folder:
 
 ```bash
-python3 tools/make_carols.py    # writes to songs/christmas/, which git ignores
+python3 tools/make_songs.py                  # seven Christmas songs, in songs/christmas/
+python3 tools/make_songs.py "Amazing Grace"  # one song, from any volume, in songs/more/
+python3 tools/make_songs.py --packs          # the free songs, in public/song-packs/
 ```
 
-Import that folder with **Add Song → Select Folder**. `CREDITS.txt` in the folder says where each tune and its words come from. "We Wish You a Merry Christmas" may still be in copyright in the United States until the end of 2030, so check before you share it.
+It makes any song that has words. The two songs in `tools/seasonal.txt` were written for this app. Git ignores the `songs/` folder. Import from it with **Add Song → Select Folder**. `CREDITS.txt`, beside the songs, says where each tune and its words come from. "We Wish You a Merry Christmas" may still be in copyright in the United States until the end of 2030, so check before you share it; it is not in the packs. Nor are the sea shanties, whose tunes have still to be checked against old prints.
 
 ### Singing Score
 
@@ -149,6 +173,7 @@ karaoke-stage/
 │   ├── SettingsModal.tsx  # Settings UI
 │   ├── SingingSummary.tsx # End-of-song score modal
 │   ├── SongCard.tsx       # Song list item
+│   ├── SongPacksModal.tsx # The free songs
 │   └── UploadModal.tsx    # Single upload + folder and ZIP import UI
 ├── formats/
 │   ├── types.ts           # Renderer interfaces
@@ -172,12 +197,14 @@ karaoke-stage/
 │   ├── offline.ts         # Registers the service worker, notices updates (+ tests)
 │   ├── pitchDetection.ts  # Autocorrelation pitch detection (+ tests)
 │   ├── songTitle.ts       # Song titles from file names (+ tests)
+│   ├── songPacks.ts       # Loads the free songs; songPacks.json lists them (+ tests)
 │   ├── storageHealth.ts   # Full-disk detection, persistent storage
 │   ├── streak.ts          # Singing streak counter (+ tests)
 │   ├── twoTrackPlayer.ts  # Plays a song and its separate vocals in step (+ tests)
 │   └── zip.ts             # Reads ZIP files (+ tests)
 ├── tools/
-│   └── make_carols.py     # Makes the Christmas songs
+│   ├── make_songs.py      # Makes the free songs, from the Two Voices songbook
+│   └── seasonal.txt       # The Easter and Halloween songs, as notes and words
 ├── App.tsx                # Main app component
 ├── constants.tsx          # Theme definitions
 ├── types.ts               # TypeScript types

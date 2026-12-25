@@ -10,6 +10,7 @@ import SongCard from './components/SongCard';
 import KaraokeStage from './components/KaraokeStage';
 import SettingsModal from './components/SettingsModal';
 import UploadModal from './components/UploadModal';
+import SongPacksModal from './components/SongPacksModal';
 import ErrorBoundary from './components/ErrorBoundary';
 import DialogHost from './components/DialogHost';
 import { ThemeId, ThemeConfig } from './types';
@@ -52,6 +53,8 @@ const App: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [isUploading, setIsUploading] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [showSongPacks, setShowSongPacks] = useState(false);
+  const closeSongPacks = useCallback(() => setShowSongPacks(false), []);
   const updateReady = useSyncExternalStore(subscribeUpdateReady, isUpdateReady);
   
   // Ref for atmosphere to trigger confetti bursts
@@ -79,10 +82,10 @@ const App: React.FC = () => {
     knownSongsRef.current = new Map(songs.map(s => [titleKey(s.title), s]));
   }, [songs]);
 
-  // Handler for every import path (used by UploadModal). Duplicates (same
+  // Saves a song, whichever way it comes in. Duplicates (same
   // title, case-insensitive) are reported, not saved; storage failures throw
   // so callers can tell a full disk from an existing song.
-  const handleBulkImport = async (song: SongPair): Promise<SaveOutcome> => {
+  const saveSong = async (song: SongPair, themeIds: ThemeId[]): Promise<SaveOutcome> => {
     const known = knownSongsRef.current.get(titleKey(song.name));
     if (known) {
       // An update replaces all the files, so it mustn't lose one either
@@ -90,13 +93,6 @@ const App: React.FC = () => {
       const loses = (known.hasVocals && !song.vocalsFile) || (known.hasMelody && !song.melody);
       return adds && !loses ? 'updatable' : 'duplicate';
     }
-    const categories = song.suggestedCategories;
-    // With nothing suggested, use the category being browsed. "All Songs" is
-    // not a category, so from there the song stays uncategorized
-    const themeIds: ThemeId[] = categories.length > 0
-      ? categories
-      : settings.themeId === 'classic' ? [] : [settings.themeId];
-
     const added = await addSong({
       title: song.name,
       audioFile: song.mp3File,
@@ -110,6 +106,14 @@ const App: React.FC = () => {
     void requestPersistentStorage();
     return 'added';
   };
+
+  // The user's own songs. With nothing suggested, use the category being
+  // browsed. "All Songs" is not a category, so from there the song stays
+  // uncategorized
+  const handleBulkImport = (song: SongPair): Promise<SaveOutcome> =>
+    saveSong(song, song.suggestedCategories.length > 0 || settings.themeId === 'classic'
+      ? song.suggestedCategories
+      : [settings.themeId]);
 
   // Files from one recording belong together: the MP3 beside a vocals file
   // has no lead vocal, and a melody follows its own MP3. So replace them all
@@ -257,7 +261,7 @@ const App: React.FC = () => {
             </div>
 
             {/* Song grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 empty:hidden">
               {filteredSongs.map((song: SongMetadata) => {
                 const primaryTheme = allThemes[song.themeIds[0]] || activeTheme;
                 return (
@@ -292,15 +296,31 @@ const App: React.FC = () => {
                 </button>
               </div>
             ) : filteredSongs.length === 0 && (
-              <div className={`text-center py-20 ${isDark ? 'opacity-60' : 'opacity-70'}`}>
-                <p className="text-4xl mb-4">📭</p>
-                {searchTerm.trim() ? (
-                  <p>No songs match "{searchTerm.trim()}".</p>
-                ) : (
-                  <>
-                    <p className="font-bold mb-1">{activeTheme.terminology.emptyTitle}</p>
-                    <p>{activeTheme.terminology.emptySubtitle}</p>
-                  </>
+              // Close to the search bar, so a phone shows the button without scrolling
+              <div className={`text-center ${songs.length === 0 ? 'py-2' : 'py-20'}`}>
+                <div className={isDark ? 'opacity-60' : 'opacity-70'}>
+                  <p className="text-4xl mb-4">📭</p>
+                  {searchTerm.trim() ? (
+                    <p>No songs match "{searchTerm.trim()}".</p>
+                  ) : (
+                    <>
+                      <p className="font-bold mb-1">{activeTheme.terminology.emptyTitle}</p>
+                      <p>{activeTheme.terminology.emptySubtitle}</p>
+                    </>
+                  )}
+                </div>
+                {songs.length === 0 && !searchTerm.trim() && (
+                  <div className="mt-6">
+                    <button
+                      onClick={() => setShowSongPacks(true)}
+                      className="px-6 py-3 rounded-xl font-bold text-white bg-purple-600 hover:bg-purple-500"
+                    >
+                      Browse free songs
+                    </button>
+                    <p className={`mt-3 text-sm ${isDark ? 'opacity-60' : 'opacity-70'}`}>
+                      Carols, nursery rhymes, folk songs and more, ready to sing
+                    </p>
+                  </div>
                 )}
               </div>
             )}
@@ -349,9 +369,22 @@ const App: React.FC = () => {
         onClose={() => setIsUploading(false)}
         onBulkImport={handleBulkImport}
         onUpdateSong={handleUpdateSong}
+        onBrowseFreeSongs={() => { setIsUploading(false); setShowSongPacks(true); }}
         allThemes={allThemes}
         activeTheme={activeTheme}
         currentThemeId={settings.themeId}
+        isDark={isDark}
+      />
+
+      {/* Free songs. Each has its own categories, so the one being browsed doesn't count */}
+      <SongPacksModal
+        isOpen={showSongPacks}
+        onClose={closeSongPacks}
+        onImport={(song) => saveSong(song, song.suggestedCategories)}
+        // They may not be in the category being browsed, so show every song
+        onAdded={() => changeTheme('classic')}
+        hasSong={(title) => songs.some(s => titleKey(s.title) === titleKey(title))}
+        activeTheme={activeTheme}
         isDark={isDark}
       />
 

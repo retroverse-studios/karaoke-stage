@@ -38,6 +38,8 @@ dist-ssr
 *.lrc
 *.LRC
 *.zip
+# The free songs, made by tools/make_songs.py
+!public/song-packs/[a-z]*.zip
 *.rar
 
 # Sample songs folders (keep .gitkeep files)

@@ -1,0 +1,102 @@
+# Two songs written for Karaoke Stage, for the seasons the Two Voices songbook
+# lacks. Every word and note is RetroVerse Studios' own, written in 2026 with
+# generative AI models under Michael Borck's direction. The format is that of
+# Two Voices, described at the top of its songs/christmas.txt.
+
+volume: SEASONAL
+
+song: Easter Egg Hunt
+title: EASTER / EGG HUNT
+source: Words and tune by RetroVerse Studios, 2026, written for Karaoke Stage.
+time: 6/8
+tempo: 26
+melody:
+  E4e F4e G4e G4e E4e G4e | A4e G4e E4e G4q. |
+  F4e E4e D4e D4e E4e F4e | G4e F4e D4e E4q. |
+  G4e G4e A4e G4e E4e C4e | D4e E4e F4e A4q. |
+  A4e G4e F4e E4e G4e E4e | D4e E4e D4e C4q. |
+  A4e C5e A4e G4e E4e G4e | F4e G4e A4e C5q. |
+  F4e G4e A4e A4e G4e F4e | G4e A4e B4e D5q. |
+  A4e C5e A4e B4e G4e B4e | C5e A4e F4e G4q. |
+  D5e B4e G4e A4e F4e D4e | G4e A4e B4e C5q.
+chords:
+  C | F C | G7 | G7 C |
+  C | Dm | F C | G C |
+  F C | F | F | G |
+  F G | F C | G Dm | G C
+words:
+  Ear-ly on / Eas-ter, the / grass is all / dew, /
+  Some-one has / hid-den a / bas-ket or / two. /
+  Look in the / flow-er pots, / look by the / gate, /
+  Chooks in the / gar-den say, / "Why are you / late?" /
+  One in the / but-ter-cups, / one in the / tree, /
+  One for my / sis-ter and / one left for / me! /
+  Red ones and / yel-low ones, / spot-ted and / blue, /
+  Hap-py, oh / hap-py, oh / Eas-ter to / you!
+verse:
+  There goes a / rab-bit, or / was it the / cat? /
+  Some-thing with / whis-kers ran / un-der my / hat! /
+  Qui-et as / but-ter-flies, / down on our / knees, /
+  Some-bo-dy's / gig-gling be-/hind the big / trees. /
+  One in the / but-ter-cups, / one in the / tree, /
+  One for my / sis-ter and / one left for / me! /
+  Red ones and / yel-low ones, / spot-ted and / blue, /
+  Hap-py, oh / hap-py, oh / Eas-ter to / you!
+verse:
+  Now that the / bas-kets are / full to the / top, /
+  No-bo-dy, / no-bo-dy / wants us to / stop. /
+  Share with the / neigh-bours and / share with a / friend, /
+  Save one for / some-bo-dy / round the next / bend. /
+  One in the / but-ter-cups, / one in the / tree, /
+  One for my / sis-ter and / one left for / me! /
+  Red ones and / yel-low ones, / spot-ted and / blue, /
+  Hap-py, oh / hap-py, oh / Eas-ter to / you!
+end
+
+song: Halloween on Hallow Hill
+title: HALLOWEEN / ON HALLOW / HILL
+source: Words and tune by RetroVerse Studios, 2026, written for Karaoke Stage.
+time: 4/4
+tempo: 27
+melody:
+  E4q. E4e A4q B4q | C5q B4q A4h |
+  A4q. B4e C5q A4q | F4q A4q D4h |
+  E4q. E4e G#4q A4q | B4q C5q D5h |
+  C5q. B4e A4q F4q | E4q G#4q A4h |
+  C5h A4h | E4q G4q C5h |
+  D5q. C5e B4q D5q | C5q B4q A4h |
+  C5h A4h | F4q A4q D5h |
+  C5q. B4e G#4q B4q | A4q E4q A4h
+chords:
+  Am | Am | F | Dm |
+  E | E7 | Am F | E Am |
+  Am | C | G | Am |
+  Am | Dm | Am E | Am
+words:
+  Up on / Hal-low / Hill to-night, /
+  Some-thing / danc-es, / thin and white, /
+  Rat-tling / el-bows, / tap-ping toes, /
+  Where it / came from, / no one knows. /
+  Hoo, hoo! / Who goes there? /
+  Cob-webs / tan-gled / in my hair! /
+  Hoo, hoo! / Don't be slow, /
+  Round the / pump-kins, / off we go!
+verse:
+  Down the / lane a / black cat prowls, /
+  Past the / gate-post, / past the owls, /
+  Ev-'ry / win-dow / flick-ers gold, /
+  Ev-'ry / sto-ry / must be told. /
+  Hoo, hoo! / Who goes there? /
+  Cob-webs / tan-gled / in my hair! /
+  Hoo, hoo! / Don't be slow, /
+  Round the / pump-kins, / off we go!
+verse:
+  When the / clock has / chimed its last, /
+  All the / bones go / clat-t'ring past, /
+  Home to / bed be-/fore the sun, /
+  See you / next year, / ev-'ry-one! /
+  Hoo, hoo! / Who goes there? /
+  Cob-webs / tan-gled / in my hair! /
+  Hoo, hoo! / Don't be slow, /
+  Round the / pump-kins, / off we go!
+end

@@ -17,6 +17,8 @@ interface UploadModalProps {
   onBulkImport: (song: SongPair) => Promise<SaveOutcome>;
   /** Give a song already in the library the files of a new copy */
   onUpdateSong: (song: SongPair) => Promise<void>;
+  /** Go to the songs that come with the app */
+  onBrowseFreeSongs: () => void;
   allThemes: Record<string, ThemeConfig>;
   activeTheme: ThemeConfig;
   currentThemeId: ThemeId;
@@ -44,6 +46,7 @@ const UploadModal: React.FC<UploadModalProps> = ({
   onClose,
   onBulkImport,
   onUpdateSong,
+  onBrowseFreeSongs,
   allThemes,
   activeTheme,
   currentThemeId,
@@ -213,6 +216,17 @@ const UploadModal: React.FC<UploadModalProps> = ({
           Add Songs
         </h2>
         
+        {!importProgress && (
+          <button
+            onClick={() => { handleClose(); onBrowseFreeSongs(); }}
+            className={`w-full py-3 mb-6 rounded-2xl border font-bold ${
+              isDark ? 'bg-white/5 border-white/10 hover:bg-white/10 text-white' : 'bg-gray-50 border-gray-200 hover:bg-gray-100 text-gray-900'
+            }`}
+          >
+            🎵 Browse free songs
+          </button>
+        )}
+
         {/* Folder and ZIP Import Section */}
         <div className={`p-4 rounded-2xl border mb-6 ${
           isDark ? 'bg-purple-900/20 border-purple-500/30' : 'bg-purple-50 border-purple-200'

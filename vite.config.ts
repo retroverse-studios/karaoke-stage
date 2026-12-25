@@ -38,7 +38,9 @@ function offline(): Plugin {
     enforce: 'post',
     generateBundle(_, bundle) {
       const publicDir = path.resolve(__dirname, 'public');
-      const publicFiles = readdirSync(publicDir).filter(f => !f.startsWith('.')).sort();
+      // Song packs are large, and once added their songs live in IndexedDB
+      const publicFiles = readdirSync(publicDir)
+        .filter(f => !f.startsWith('.') && f !== 'song-packs').sort();
       const built = Object.keys(bundle).sort();
       const hash = createHash('sha256');
       for (const f of publicFiles) hash.update(f).update(readFileSync(path.join(publicDir, f)));
