@@ -11,6 +11,7 @@ import KaraokeStage from './components/KaraokeStage';
 import SettingsModal from './components/SettingsModal';
 import UploadModal from './components/UploadModal';
 import SongPacksModal from './components/SongPacksModal';
+import EditSongsBar from './components/EditSongsBar';
 import ErrorBoundary from './components/ErrorBoundary';
 import DialogHost from './components/DialogHost';
 import { ThemeId, ThemeConfig } from './types';
@@ -18,8 +19,13 @@ import { SongMetadata } from './services';
 import { useSettings } from './hooks/useSettings';
 import { useSongLibrary } from './hooks/useSongLibrary';
 import { SaveOutcome, SongPair } from './utils/folderImport';
+import { readSongTags } from './utils/id3';
+import { eraName, eraOf, StyleId, STYLES } from './utils/songDetails';
 import { requestPersistentStorage } from './utils/storageHealth';
 import { isUpdateReady, subscribeUpdateReady } from './utils/offline';
+
+/** Filter for songs whose style, or year, nobody has filled in */
+const NOT_SET = 'none';
 
 const titleKey = (title: string) => title.trim().toLowerCase();
 
@@ -45,12 +51,20 @@ const App: React.FC = () => {
     deleteSong,
     renameSong,
     changeSongCategories,
+    setSongFavourite,
+    changeSongDetails,
     addSong,
     updateSongFiles
   } = useSongLibrary();
 
   // Local UI state
   const [searchTerm, setSearchTerm] = useState('');
+  const [favouritesChosen, setFavouritesChosen] = useState(false);
+  // '' for any, NOT_SET, or a style's id or era
+  const [chosenStyle, setChosenStyle] = useState('');
+  const [chosenEra, setChosenEra] = useState('');
+  // The songs selected to change together, or null when not doing that
+  const [selectedIds, setSelectedIds] = useState<string[] | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [showSongPacks, setShowSongPacks] = useState(false);
@@ -64,15 +78,66 @@ const App: React.FC = () => {
     atmosphereRef.current?.triggerConfettiBurst();
   }, []);
 
-  // Filter songs by search and theme
+  // With the last star gone there is nothing to show, and no button for it
+  const hasFavourites = songs.some(s => s.favourite);
+  const onlyFavourites = favouritesChosen && hasFavourites;
+  useEffect(() => {
+    // Or the next star given would bring the filter back unasked
+    if (!hasFavourites) setFavouritesChosen(false);
+  }, [hasFavourites]);
+
+  // The filters offer only what the library holds, so they are not there at
+  // all until a song has a style or a year
+  const styleOptions = useMemo(() => {
+    const used = new Set(songs.map(s => s.style));
+    const names = (Object.keys(STYLES) as StyleId[]).filter(id => used.has(id)).map(id => [id, STYLES[id]]);
+    return names.length > 0 && used.has(undefined) ? [...names, [NOT_SET, 'No style set']] : names;
+  }, [songs]);
+  const eraOptions = useMemo(() => {
+    const used = new Set(songs.map(s => s.year === undefined ? undefined : eraOf(s.year)));
+    const names = [...used].filter(era => era !== undefined).sort((a, b) => a - b).map(era => [String(era), eraName(era)]);
+    return names.length > 0 && used.has(undefined) ? [...names, [NOT_SET, 'No year set']] : names;
+  }, [songs]);
+  // One that no song has any more is no longer offered, so it can't stay chosen
+  const styleFilter = styleOptions.some(([value]) => value === chosenStyle) ? chosenStyle : '';
+  const eraFilter = eraOptions.some(([value]) => value === chosenEra) ? chosenEra : '';
+  useEffect(() => {
+    if (chosenStyle !== styleFilter) setChosenStyle('');
+    if (chosenEra !== eraFilter) setChosenEra('');
+  }, [chosenStyle, styleFilter, chosenEra, eraFilter]);
+
+  const clearFilters = () => {
+    setFavouritesChosen(false);
+    setChosenStyle('');
+    setChosenEra('');
+  };
+
+  const chooseCategory = (id: ThemeId) => {
+    setFavouritesChosen(false);
+    changeTheme(id);
+  };
+  // Starred songs from every category, so with the look of All Songs
+  const chooseFavourites = () => {
+    changeTheme('classic');
+    setFavouritesChosen(true);
+  };
+
+  // Filter songs by search, by theme or star, and by style and era
   const filteredSongs = useMemo(() => {
     return songs.filter(song => {
       const matchesSearch = song.title.toLowerCase().includes(searchTerm.toLowerCase());
       const songThemeIds = song.themeIds || [];
       const matchesTheme = settings.themeId === 'classic' || songThemeIds.includes(settings.themeId);
-      return matchesSearch && matchesTheme;
+      const matchesStyle = !styleFilter || (song.style ?? NOT_SET) === styleFilter;
+      const matchesEra = !eraFilter || (song.year === undefined ? NOT_SET : String(eraOf(song.year))) === eraFilter;
+      return matchesSearch && matchesTheme && matchesStyle && matchesEra && (!onlyFavourites || song.favourite);
     }).sort((a, b) => a.title.localeCompare(b.title, undefined, { numeric: true, sensitivity: 'base' }));
-  }, [searchTerm, songs, settings.themeId]);
+  }, [searchTerm, songs, settings.themeId, onlyFavourites, styleFilter, eraFilter]);
+
+  // Only songs in view count as selected, so none is changed unseen
+  const selectedShown = selectedIds ? filteredSongs.filter(s => selectedIds.includes(s.id)) : [];
+  const toggleSelected = (id: string) =>
+    setSelectedIds(ids => ids && (ids.includes(id) ? ids.filter(other => other !== id) : [...ids, id]));
 
   // Existing songs by title, ignoring case, for duplicate detection during
   // import. A ref (updated on every songs change) because a bulk import loop
@@ -99,9 +164,12 @@ const App: React.FC = () => {
       lyricsFile: song.lyricsFile,
       vocalsFile: song.vocalsFile,
       melody: song.melody,
-      themeIds
+      themeIds,
+      ...(song.details ?? await readSongTags(song.mp3File))
     });
     knownSongsRef.current.set(titleKey(song.name), added);
+    // A new song should be seen, whatever its style and year, and has no star
+    clearFilters();
     // The library now holds data worth keeping: ask the browser not to evict it
     void requestPersistentStorage();
     return 'added';
@@ -204,7 +272,7 @@ const App: React.FC = () => {
         </p>
       </header>
 
-      <main className="relative z-10 max-w-7xl mx-auto w-full px-6 flex-1 pb-20">
+      <main className={`relative z-10 max-w-7xl mx-auto w-full px-6 flex-1 ${selectedIds ? 'pb-72 sm:pb-32' : 'pb-20'}`}>
         {!currentSong && (
           <ErrorBoundary
             title="Library Error"
@@ -221,10 +289,11 @@ const App: React.FC = () => {
                   return (
                     <button
                       key={t.id}
-                      onClick={() => changeTheme(t.id as ThemeId)}
+                      onClick={() => chooseCategory(t.id as ThemeId)}
                       title={t.name}
+                      aria-pressed={!onlyFavourites && settings.themeId === t.id}
                       className={`flex items-center gap-2 px-4 py-2 rounded-full border transition-all text-sm font-bold ${
-                        settings.themeId === t.id 
+                        !onlyFavourites && settings.themeId === t.id
                           ? isDark ? 'border-white bg-white/20' : 'border-gray-800 bg-gray-800 text-white'
                           : isDark ? 'border-white/10 bg-black/40 text-gray-400 hover:border-white/30' : 'border-gray-300 bg-white text-gray-600 hover:border-gray-400'
                       }`}
@@ -234,9 +303,24 @@ const App: React.FC = () => {
                     </button>
                   );
                 })}
+                {hasFavourites && (
+                  <button
+                    onClick={chooseFavourites}
+                    title="Favourites"
+                    aria-pressed={onlyFavourites}
+                    className={`flex items-center gap-2 px-4 py-2 rounded-full border transition-all text-sm font-bold ${
+                      onlyFavourites
+                        ? isDark ? 'border-white bg-white/20' : 'border-gray-800 bg-gray-800 text-white'
+                        : isDark ? 'border-white/10 bg-black/40 text-gray-400 hover:border-white/30' : 'border-gray-300 bg-white text-gray-600 hover:border-gray-400'
+                    }`}
+                  >
+                    {settings.categoryDisplay !== 'name' && <span className="text-3xl leading-none">⭐</span>}
+                    {settings.categoryDisplay !== 'emoji' && <span>Favourites</span>}
+                  </button>
+                )}
               </div>
 
-              <div className={`backdrop-blur-xl rounded-3xl p-4 border flex flex-col md:flex-row gap-4 items-center ${
+              <div className={`backdrop-blur-xl rounded-3xl p-4 border flex flex-wrap gap-4 items-center ${
                 isDark ? 'bg-white/5 border-white/10' : 'bg-white/80 border-gray-200'
               }`}>
                 <input 
@@ -244,19 +328,55 @@ const App: React.FC = () => {
                   placeholder="Find a track..."
                   value={searchTerm}
                   onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearchTerm(e.target.value)}
-                  className={`flex-1 rounded-2xl px-6 py-4 outline-none focus:ring-2 ${
+                  className={`w-full lg:w-auto lg:flex-1 rounded-2xl px-6 py-4 outline-none focus:ring-2 ${
                     isDark 
                       ? 'bg-black/40 border border-white/10 focus:ring-white/20 text-white placeholder-gray-500' 
                       : 'bg-gray-100 border border-gray-200 focus:ring-gray-300 text-gray-900 placeholder-gray-400'
                   }`}
                 />
-                <button 
-                  onClick={() => setIsUploading(true)}
-                  className="w-full md:w-auto px-8 py-4 rounded-2xl font-bold transition-all active:scale-95 text-white"
-                  style={{ backgroundColor: activeTheme.primaryHex }}
-                >
-                  Add Song
-                </button>
+                {(styleOptions.length > 0 || eraOptions.length > 0) && (
+                  <div className="flex gap-4 min-w-0 w-full sm:w-auto sm:flex-1 lg:flex-none">
+                    {[
+                      { name: 'Style', options: styleOptions, value: styleFilter, choose: setChosenStyle },
+                      { name: 'Era', options: eraOptions, value: eraFilter, choose: setChosenEra }
+                    ].map(({ name, options, value, choose }) => options.length > 0 && (
+                      <select
+                        key={name}
+                        aria-label={name}
+                        value={value}
+                        onChange={(e) => choose(e.target.value)}
+                        className={`flex-1 lg:flex-none lg:w-40 min-w-0 h-14 rounded-2xl px-4 outline-none focus:ring-2 border ${
+                          isDark
+                            ? `bg-slate-900 focus:ring-white/20 text-white ${value ? 'border-white' : 'border-white/10'}`
+                            : `bg-gray-100 focus:ring-gray-300 text-gray-900 ${value ? 'border-gray-800' : 'border-gray-200'}`
+                        }`}
+                      >
+                        <option value="">{name}: Any</option>
+                        {options.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+                      </select>
+                    ))}
+                  </div>
+                )}
+                <div className="flex gap-4 w-full sm:w-auto sm:ml-auto">
+                  {songs.length > 1 && (
+                    <button
+                      onClick={() => setSelectedIds(ids => ids ? null : [])}
+                      aria-pressed={selectedIds !== null}
+                      className={`flex-1 sm:flex-none h-14 px-4 sm:px-6 rounded-2xl font-bold whitespace-nowrap ${
+                        isDark ? 'bg-white/10 hover:bg-white/20' : 'bg-gray-200 hover:bg-gray-300 text-gray-700'
+                      }`}
+                    >
+                      Edit several
+                    </button>
+                  )}
+                  <button
+                    onClick={() => setIsUploading(true)}
+                    className="flex-1 sm:flex-none px-4 sm:px-8 py-4 whitespace-nowrap rounded-2xl font-bold transition-all active:scale-95 text-white"
+                    style={{ backgroundColor: activeTheme.primaryHex }}
+                  >
+                    Add Song
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -272,6 +392,10 @@ const App: React.FC = () => {
                     onDelete={deleteSong}
                     onRename={renameSong}
                     onChangeCategories={changeSongCategories}
+                    onSetFavourite={setSongFavourite}
+                    onChangeDetails={(id, details) => changeSongDetails([id], details)}
+                    selected={selectedIds?.includes(song.id)}
+                    onToggleSelected={toggleSelected}
                     theme={primaryTheme}
                     allThemes={allThemes}
                     isDark={isDark}
@@ -302,6 +426,8 @@ const App: React.FC = () => {
                   <p className="text-4xl mb-4">📭</p>
                   {searchTerm.trim() ? (
                     <p>No songs match "{searchTerm.trim()}".</p>
+                  ) : styleFilter || eraFilter ? (
+                    <p>No songs here have that style and era.</p>
                   ) : (
                     <>
                       <p className="font-bold mb-1">{activeTheme.terminology.emptyTitle}</p>
@@ -309,6 +435,14 @@ const App: React.FC = () => {
                     </>
                   )}
                 </div>
+                {(styleFilter || eraFilter) && (
+                  <button
+                    onClick={() => { setChosenStyle(''); setChosenEra(''); }}
+                    className="mt-6 px-6 py-3 rounded-xl font-bold text-white bg-purple-600 hover:bg-purple-500"
+                  >
+                    Any style and era
+                  </button>
+                )}
                 {songs.length === 0 && !searchTerm.trim() && (
                   <div className="mt-6">
                     <button
@@ -348,8 +482,24 @@ const App: React.FC = () => {
         )}
       </main>
 
+      {selectedIds && !currentSong && (
+        <EditSongsBar
+          shown={filteredSongs.length}
+          selected={selectedShown.length}
+          onSelectAll={() => setSelectedIds(filteredSongs.map(s => s.id))}
+          onSelectNone={() => setSelectedIds([])}
+          onApply={async (details) => {
+            const saved = await changeSongDetails(selectedShown.map(s => s.id), details);
+            if (saved) setSelectedIds([]);
+            return saved;
+          }}
+          onDone={() => setSelectedIds(null)}
+          isDark={isDark}
+        />
+      )}
+
       {/* Kept out of the player, so it never interrupts a song */}
-      {updateReady && !currentSong && (
+      {updateReady && !currentSong && !selectedIds && (
         <div role="status" className={`fixed bottom-4 left-1/2 -translate-x-1/2 z-[100] w-max max-w-[calc(100%-2rem)] flex items-center gap-4 pl-5 pr-2 py-2 rounded-2xl border shadow-2xl ${
           isDark ? 'bg-slate-900 border-white/20 text-white' : 'bg-white border-gray-300 text-gray-900'
         }`}>

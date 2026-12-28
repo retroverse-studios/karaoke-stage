@@ -10,7 +10,7 @@ const CATEGORY_KEYWORDS: Record<BuiltInThemeId, string[]> = {
   ],
   easter: [
     'easter', 'bunny', 'spring', 'rabbit', 'egg hunt', 'resurrection',
-    'hallelujah', 'amazing grace', 'hymn'
+    'hallelujah'
   ],
   birthday: [
     'birthday', 'happy birthday', 'celebration', 'party time', 'celebrate'

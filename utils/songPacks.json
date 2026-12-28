@@ -9,37 +9,47 @@
     "title": "Jingle Bells",
     "categories": [
      "christmas"
-    ]
+    ],
+    "year": 1857
    },
    {
     "title": "Deck the Halls",
     "categories": [
      "christmas"
-    ]
+    ],
+    "style": "folk",
+    "year": 1862
    },
    {
     "title": "Good King Wenceslas",
     "categories": [
      "christmas"
-    ]
+    ],
+    "style": "hymns",
+    "year": 1853
    },
    {
     "title": "Silent Night",
     "categories": [
      "christmas"
-    ]
+    ],
+    "style": "hymns",
+    "year": 1818
    },
    {
     "title": "Hark! The Herald Angels Sing",
     "categories": [
      "christmas"
-    ]
+    ],
+    "style": "hymns",
+    "year": 1739
    },
    {
     "title": "Deck the Den",
     "categories": [
      "christmas"
-    ]
+    ],
+    "year": 2026
    }
   ]
  },
@@ -53,13 +63,15 @@
     "title": "Easter Egg Hunt",
     "categories": [
      "easter"
-    ]
+    ],
+    "year": 2026
    },
    {
     "title": "Halloween on Hallow Hill",
     "categories": [
      "halloween"
-    ]
+    ],
+    "year": 2026
    }
   ]
  },
@@ -73,38 +85,47 @@
     "title": "Happy Birthday to You",
     "categories": [
      "birthday"
-    ]
+    ],
+    "year": 1901
    },
    {
     "title": "For He's a Jolly Good Fellow",
     "categories": [
      "birthday",
      "party"
-    ]
+    ],
+    "style": "folk",
+    "year": 1846
    },
    {
     "title": "Auld Lang Syne",
     "categories": [
      "party"
-    ]
+    ],
+    "style": "folk",
+    "year": 1796
    },
    {
     "title": "Pop Goes the Weasel",
     "categories": [
      "kids"
-    ]
+    ],
+    "year": 1852
    },
    {
     "title": "Here We Go Round the Mulberry Bush",
     "categories": [
      "kids"
-    ]
+    ],
+    "year": 1849
    },
    {
     "title": "When the Saints Go Marching In",
     "categories": [
      "party"
-    ]
+    ],
+    "style": "hymns",
+    "year": 1923
    }
   ]
  },
@@ -118,55 +139,64 @@
     "title": "Twinkle, Twinkle, Little Star",
     "categories": [
      "kids"
-    ]
+    ],
+    "year": 1806
    },
    {
     "title": "Mary Had a Little Lamb",
     "categories": [
      "kids"
-    ]
+    ],
+    "year": 1830
    },
    {
     "title": "Row, Row, Row Your Boat",
     "categories": [
      "kids"
-    ]
+    ],
+    "year": 1852
    },
    {
     "title": "Hickory Dickory Dock",
     "categories": [
      "kids"
-    ]
+    ],
+    "year": 1744
    },
    {
     "title": "Frere Jacques",
     "categories": [
      "kids"
-    ]
+    ],
+    "year": 1869
    },
    {
     "title": "Old MacDonald Had a Farm",
     "categories": [
      "kids"
-    ]
+    ],
+    "year": 1917
    },
    {
     "title": "London Bridge Is Falling Down",
     "categories": [
      "kids"
-    ]
+    ],
+    "year": 1879
    },
    {
     "title": "Humpty Dumpty",
     "categories": [
      "kids"
-    ]
+    ],
+    "year": 1797
    },
    {
     "title": "Baa, Baa, Black Sheep",
     "categories": [
      "kids"
-    ]
+    ],
+    "year": 1744
    }
   ]
  },
@@ -180,55 +210,64 @@
     "title": "Brahms' Lullaby",
     "categories": [
      "kids"
-    ]
+    ],
+    "year": 1868
    },
    {
     "title": "Rock-a-bye, Baby",
     "categories": [
      "kids"
-    ]
+    ],
+    "year": 1887
    },
    {
     "title": "All Through the Night",
     "categories": [
      "kids"
-    ]
+    ],
+    "year": 1884
    },
    {
     "title": "Sweet and Low",
     "categories": [
      "kids"
-    ]
+    ],
+    "year": 1850
    },
    {
     "title": "Golden Slumbers",
     "categories": [
      "kids"
-    ]
+    ],
+    "year": 1603
    },
    {
     "title": "Sleep, Baby, Sleep",
     "categories": [
      "kids"
-    ]
+    ],
+    "year": 1918
    },
    {
     "title": "Bye, Baby Bunting",
     "categories": [
      "kids"
-    ]
+    ],
+    "year": 1909
    },
    {
     "title": "Fais dodo",
     "categories": [
      "kids"
-    ]
+    ],
+    "year": 1870
    },
    {
     "title": "Lavender's Blue",
     "categories": [
      "kids"
-    ]
+    ],
+    "year": 1877
    }
   ]
  },
@@ -240,39 +279,55 @@
   "songs": [
    {
     "title": "Oh My Darling, Clementine",
-    "categories": []
+    "categories": [],
+    "style": "folk",
+    "year": 1884
    },
    {
     "title": "Home on the Range",
-    "categories": []
+    "categories": [],
+    "style": "folk",
+    "year": 1910
    },
    {
     "title": "Low Bridge, Everybody Down",
-    "categories": []
+    "categories": [],
+    "style": "folk",
+    "year": 1912
    },
    {
     "title": "On Top of Old Smoky",
-    "categories": []
+    "categories": [],
+    "style": "folk",
+    "year": 1916
    },
    {
     "title": "Red River Valley",
-    "categories": []
+    "categories": [],
+    "style": "folk",
+    "year": 1896
    },
    {
     "title": "Down in the Valley",
-    "categories": []
+    "categories": [],
+    "style": "folk",
+    "year": 1909
    },
    {
     "title": "This Old Man",
     "categories": [
      "kids"
-    ]
+    ],
+    "style": "folk",
+    "year": 1906
    },
    {
     "title": "She'll Be Coming Round the Mountain",
     "categories": [
      "kids"
-    ]
+    ],
+    "style": "folk",
+    "year": 1927
    }
   ]
  },
@@ -286,21 +341,29 @@
     "title": "Daisy Bell",
     "categories": [
      "love"
-    ]
+    ],
+    "style": "musicals",
+    "year": 1892
    },
    {
     "title": "Oh! I Do Like to Be Beside the Seaside",
-    "categories": []
+    "categories": [],
+    "style": "musicals",
+    "year": 1907
    },
    {
     "title": "In the Good Old Summer Time",
     "categories": [
      "love"
-    ]
+    ],
+    "style": "musicals",
+    "year": 1902
    },
    {
     "title": "Waiting at the Church",
-    "categories": []
+    "categories": [],
+    "style": "musicals",
+    "year": 1906
    }
   ]
  },
@@ -314,43 +377,61 @@
     "title": "Sur le Pont d'Avignon",
     "categories": [
      "kids"
-    ]
+    ],
+    "style": "folk",
+    "year": 1911
    },
    {
     "title": "Funiculi, Funicula",
-    "categories": []
+    "categories": [],
+    "style": "folk",
+    "year": 1880
    },
    {
     "title": "Sakura Sakura",
-    "categories": []
+    "categories": [],
+    "style": "folk",
+    "year": 1888
    },
    {
     "title": "Alouette",
     "categories": [
      "kids"
-    ]
+    ],
+    "style": "folk",
+    "year": 1879
    },
    {
     "title": "Molly Malone",
-    "categories": []
+    "categories": [],
+    "style": "folk",
+    "year": 1876
    },
    {
     "title": "Muss i denn",
-    "categories": []
+    "categories": [],
+    "style": "folk",
+    "year": 1824
    },
    {
     "title": "Santa Lucia",
-    "categories": []
+    "categories": [],
+    "style": "folk",
+    "year": 1849
    },
    {
     "title": "La Cucaracha",
     "categories": [
      "party"
-    ]
+    ],
+    "style": "folk",
+    "year": 1921
    },
    {
     "title": "Loch Lomond",
-    "categories": []
+    "categories": [],
+    "style": "folk",
+    "year": 1909
    }
   ]
  },
@@ -362,19 +443,27 @@
   "songs": [
    {
     "title": "Waltzing Matilda",
-    "categories": []
+    "categories": [],
+    "style": "folk",
+    "year": 1895
    },
    {
     "title": "Click Go the Shears",
-    "categories": []
+    "categories": [],
+    "style": "folk",
+    "year": 1891
    },
    {
     "title": "Botany Bay",
-    "categories": []
+    "categories": [],
+    "style": "folk",
+    "year": 1885
    },
    {
     "title": "Bound for South Australia",
-    "categories": []
+    "categories": [],
+    "style": "folk",
+    "year": 1888
    }
   ]
  },
@@ -386,31 +475,42 @@
   "songs": [
    {
     "title": "When Johnny Comes Marching Home",
-    "categories": []
+    "categories": [],
+    "style": "folk",
+    "year": 1863
    },
    {
     "title": "The Grand Old Duke of York",
     "categories": [
      "kids"
-    ]
+    ],
+    "year": 1913
    },
    {
     "title": "The British Grenadiers",
-    "categories": []
+    "categories": [],
+    "style": "folk",
+    "year": 1859
    },
    {
     "title": "Yankee Doodle",
     "categories": [
      "kids"
-    ]
+    ],
+    "style": "folk",
+    "year": 1756
    },
    {
     "title": "It's a Long Way to Tipperary",
-    "categories": []
+    "categories": [],
+    "style": "musicals",
+    "year": 1912
    },
    {
     "title": "Over There",
-    "categories": []
+    "categories": [],
+    "style": "musicals",
+    "year": 1917
    }
   ]
  },
@@ -422,37 +522,53 @@
   "songs": [
    {
     "title": "Amazing Grace",
-    "categories": []
+    "categories": [],
+    "style": "hymns",
+    "year": 1779
    },
    {
     "title": "All Things Bright and Beautiful",
-    "categories": []
+    "categories": [],
+    "style": "hymns",
+    "year": 1848
    },
    {
     "title": "Michael, Row the Boat Ashore",
-    "categories": []
+    "categories": [],
+    "style": "hymns",
+    "year": 1867
    },
    {
     "title": "Swing Low, Sweet Chariot",
-    "categories": []
+    "categories": [],
+    "style": "hymns",
+    "year": 1872
    },
    {
     "title": "Abide with Me",
-    "categories": []
+    "categories": [],
+    "style": "hymns",
+    "year": 1847
    },
    {
     "title": "Go Tell It on the Mountain",
     "categories": [
      "christmas"
-    ]
+    ],
+    "style": "hymns",
+    "year": 1909
    },
    {
     "title": "Down by the Riverside",
-    "categories": []
+    "categories": [],
+    "style": "hymns",
+    "year": 1918
    },
    {
     "title": "The Battle Hymn of the Republic",
-    "categories": []
+    "categories": [],
+    "style": "hymns",
+    "year": 1862
    }
   ]
  },
@@ -466,36 +582,43 @@
     "title": "The Odd Sock",
     "categories": [
      "kids"
-    ]
+    ],
+    "year": 2026
    },
    {
     "title": "Rain on the Roof",
     "categories": [
      "kids"
-    ]
+    ],
+    "year": 2026
    },
    {
     "title": "Pass It On",
     "categories": [
      "kids",
      "party"
-    ]
+    ],
+    "year": 2026
    },
    {
     "title": "Toast It Slow",
-    "categories": []
+    "categories": [],
+    "style": "folk",
+    "year": 2026
    },
    {
     "title": "Sleepy House",
     "categories": [
      "kids"
-    ]
+    ],
+    "year": 2026
    },
    {
     "title": "The Tidy-Up March",
     "categories": [
      "kids"
-    ]
+    ],
+    "year": 2026
    }
   ]
  }

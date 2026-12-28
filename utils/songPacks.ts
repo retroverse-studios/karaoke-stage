@@ -7,6 +7,7 @@
 
 import { ThemeId } from '../types';
 import { scanZips, SongPair } from './folderImport';
+import type { SongDetails } from './songDetails';
 import packs from './songPacks.json';
 
 export interface SongPack {
@@ -14,7 +15,7 @@ export interface SongPack {
   name: string;
   emoji: string;
   bytes: number;
-  songs: { title: string; categories: ThemeId[] }[];
+  songs: (SongDetails & { title: string; categories: ThemeId[] })[];
 }
 
 export const SONG_PACKS: SongPack[] = packs as SongPack[];
@@ -25,8 +26,12 @@ export async function loadSongPack(pack: SongPack): Promise<SongPair[]> {
   if (!response.ok) throw new Error(`The server answered ${response.status}`);
   const { pairs, failedZips } = await scanZips([new File([await response.blob()], `${pack.id}.zip`)]);
   if (failedZips.length > 0) throw new Error(failedZips[0]);
-  return pairs.map(pair => ({
-    ...pair,
-    suggestedCategories: pack.songs.find(song => song.title === pair.name)?.categories ?? []
-  }));
+  return pairs.map(pair => {
+    const listed = pack.songs.find(song => song.title === pair.name);
+    return {
+      ...pair,
+      suggestedCategories: listed?.categories ?? [],
+      details: { style: listed?.style, year: listed?.year }
+    };
+  });
 }

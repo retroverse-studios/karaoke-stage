@@ -5,6 +5,7 @@
  */
 
 import { ThemeId } from '../types';
+import type { SongDetails } from '../utils/songDetails';
 import { 
   StorageService, 
   StoredSong, 
@@ -27,6 +28,9 @@ function metadataOf(s: StoredSong): SongMetadata {
     isCustom: s.isCustom ?? true,
     themeIds: s.themeIds || (s.themeId ? [s.themeId] : ['christmas']),
     lyricsFormat: s.lyricsFormat || 'cdg',
+    favourite: s.favourite ?? false,
+    style: s.style,
+    year: s.year,
     hasVocals: !!s.vocalsBlob,
     hasMelody: !!s.melody,
   };
@@ -168,7 +172,8 @@ class IndexedDBStorage implements StorageService {
     });
   }
 
-  async updateSongTitle(id: string, title: string): Promise<void> {
+  /** Change a stored song. One that is gone is left alone */
+  private async changeSong(id: string, change: (song: StoredSong) => void): Promise<void> {
     const db = this.getDB();
 
     return new Promise((resolve, reject) => {
@@ -177,13 +182,12 @@ class IndexedDBStorage implements StorageService {
       const request = store.get(id);
 
       request.onsuccess = () => {
-        const song = request.result;
-        if (song) {
-          song.title = title;
-          // Migrate legacy records that stored the CDG bytes twice
-          if (song.lyricsData && song.cdgData) delete song.cdgData;
-          store.put(song);
-        }
+        const song = request.result as StoredSong | undefined;
+        if (!song) return;
+        change(song);
+        // Migrate legacy records that stored the CDG bytes twice
+        if (song.lyricsData && song.cdgData) delete song.cdgData;
+        store.put(song);
       };
 
       transaction.oncomplete = () => resolve();
@@ -193,30 +197,24 @@ class IndexedDBStorage implements StorageService {
     });
   }
 
-  async updateSongCategories(id: string, themeIds: ThemeId[]): Promise<void> {
-    const db = this.getDB();
+  updateSongTitle(id: string, title: string): Promise<void> {
+    return this.changeSong(id, song => { song.title = title; });
+  }
 
-    return new Promise((resolve, reject) => {
-      const transaction = db.transaction(STORE_NAME, 'readwrite');
-      const store = transaction.objectStore(STORE_NAME);
-      const request = store.get(id);
-
-      request.onsuccess = () => {
-        const song = request.result;
-        if (song) {
-          song.themeIds = themeIds;
-          // Clean up legacy fields
-          delete song.themeId;
-          if (song.lyricsData && song.cdgData) delete song.cdgData;
-          store.put(song);
-        }
-      };
-
-      transaction.oncomplete = () => resolve();
-      transaction.onerror = () => reject(transaction.error ?? new DOMException('The browser cancelled the save', 'AbortError'));
-      // Quota errors abort the transaction at commit without a request error
-      transaction.onabort = () => reject(transaction.error ?? new DOMException('The browser cancelled the save', 'AbortError'));
+  updateSongCategories(id: string, themeIds: ThemeId[]): Promise<void> {
+    return this.changeSong(id, song => {
+      song.themeIds = themeIds;
+      // Clean up the legacy field
+      delete song.themeId;
     });
+  }
+
+  updateSongFavourite(id: string, favourite: boolean): Promise<void> {
+    return this.changeSong(id, song => { song.favourite = favourite; });
+  }
+
+  updateSongDetails(id: string, details: SongDetails): Promise<void> {
+    return this.changeSong(id, song => { Object.assign(song, details); });
   }
 
   async deleteSong(id: string): Promise<void> {

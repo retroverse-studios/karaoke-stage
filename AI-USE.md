@@ -29,7 +29,7 @@ Michael Borck
 ## How the work is checked
 
 - I check the app by using it. I do not review the code line by line; the automated checks below do that job.
-- `npm test` runs 106 tests. They cover the reading and checking of lyrics files, pitch detection and scoring, the melody files, playing separate vocals in step, streaks, song titles, folder and ZIP import, category matching, the free songs, the app's messages, and the notice of a new version.
+- `npm test` runs 143 tests. They cover the reading and checking of lyrics files, pitch detection and scoring, the melody files, playing separate vocals in step, streaks, song titles, folder and ZIP import, category matching, styles and eras, reading an MP3's tags, the free songs, the app's messages, and the notice of a new version.
 - `npm run typecheck` checks the code's types. The web site, the Docker image and the desktop apps are published only if this and the tests pass.
 - Before version 1.0.2, a program drove the built app in Chrome: adding, playing and deleting songs, scoring with a recorded tone in place of a microphone, measuring that the player fits six window sizes, and reloading the app and playing a song with its web server switched off.
 - Before version 1.0.3, a program ran folder import, playing and deleting in the browser engine that the Mac app uses. Before version 1.0.4, ZIP import was checked the same way, there and in Chrome. So were the messages for a sound output that fails, before version 1.0.5, with the failure made by the program.

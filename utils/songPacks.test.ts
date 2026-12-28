@@ -2,6 +2,7 @@ import { readFileSync } from 'fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { THEMES } from '../constants';
 import { readLyrics } from '../formats';
+import { STYLES } from './songDetails';
 import { loadSongPack, SONG_PACKS } from './songPacks';
 
 const serve = (answer: (url: string) => Response) =>
@@ -26,13 +27,16 @@ describe('song packs', () => {
       expect(song.mp3File.size).toBeGreaterThan(100_000);
       expect(readLyrics('lrc', new Uint8Array(await song.lyricsFile.arrayBuffer()))).toBeTruthy();
       expect(song.melody).toBeDefined();
+      expect(song.details?.year).toBe(pack.songs.find(s => s.title === song.name)?.year);
     }
   });
 
-  it('has no title twice, and only categories the app has', () => {
+  it('has no title twice, only categories and styles the app has, and a year for every song', () => {
     const songs = SONG_PACKS.flatMap(pack => pack.songs);
     expect(new Set(songs.map(s => s.title.toLowerCase())).size).toBe(songs.length);
     for (const id of songs.flatMap(s => s.categories)) expect(THEMES).toHaveProperty(id);
+    for (const { style } of songs) if (style) expect(STYLES).toHaveProperty(style);
+    expect(songs.filter(s => !Number.isInteger(s.year))).toEqual([]);
   });
 
   it('throws when a pack is missing, or the server sends a page in its place', async () => {

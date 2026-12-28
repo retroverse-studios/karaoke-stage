@@ -34,11 +34,12 @@ export interface CustomCategory {
 
 import type { KaraokeFormatType } from './formats/types';
 import type { Melody } from './utils/melody';
+import type { SongDetails } from './utils/songDetails';
 
 /** Supported karaoke lyrics/graphics formats (alias of the formats module's type) */
 export type LyricsFormat = KaraokeFormatType;
 
-export interface Song {
+export interface Song extends SongDetails {
   id: string;
   title: string;
   duration: number;
@@ -52,6 +53,8 @@ export interface Song {
   melody?: Melody;
   isCustom: boolean;
   themeIds: ThemeId[];
+  /** Starred by the user */
+  favourite?: boolean;
   /** @deprecated Use themeIds instead */
   themeId?: ThemeId;
   /** @deprecated Use lyricsData instead */

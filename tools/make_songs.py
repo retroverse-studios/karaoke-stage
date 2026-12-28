@@ -52,23 +52,25 @@ TIMES = {t: 2 for t in ("Happy Birthday to You", "Hickory Dickory Dock", "Humpty
                         "The Grand Old Duke of York", "Bye, Baby Bunting")}     # too short to sing once
 LINE_BARS = {"Easter Egg Hunt": 2}      # bars to a line of words, where the songbook's rule breaks them badly
 MELODY_STEP = 0.02                      # seconds between pitches in the melody file
-# The packs that come with the app: volume, name, emoji, categories. The
-# categories are the app's (constants.tsx); a song in none is under All Songs.
+# The packs that come with the app: volume, name, emoji, categories, style. The
+# categories are the app's (constants.tsx), and so are the styles
+# (utils/songDetails.ts); a song in no category is under All Songs. Children's
+# songs have no style, or most of the packs would be folk.
 PACKS = [
-    ("christmas", "Christmas", "\U0001f384", ["christmas"]),
-    ("seasonal", "Easter and Halloween", "\U0001f383", []),
-    ("birthday-party", "Birthday and Party", "\U0001f382", ["party"]),
-    ("nursery-rhymes", "Nursery Rhymes", "\U0001f411", ["kids"]),
-    ("lullabies", "Lullabies", "\U0001f319", ["kids"]),
-    ("campfire", "Campfire and Folk", "\U0001f525", []),
-    ("music-hall", "Music Hall", "\U0001f3a9", []),
-    ("around-the-world", "Around the World", "\U0001f30d", []),
-    ("bush-songs", "Australian Bush Songs", "\U0001f998", []),
-    ("marching", "Marching Songs", "\U0001f941", []),
-    ("hymns", "Hymns and Spirituals", "\U0001f54a\ufe0f", []),
-    ("originals", "RetroVerse Originals", "\u2728", ["kids"]),
+    ("christmas", "Christmas", "\U0001f384", ["christmas"], "hymns"),
+    ("seasonal", "Easter and Halloween", "\U0001f383", [], None),
+    ("birthday-party", "Birthday and Party", "\U0001f382", ["party"], None),
+    ("nursery-rhymes", "Nursery Rhymes", "\U0001f411", ["kids"], None),
+    ("lullabies", "Lullabies", "\U0001f319", ["kids"], None),
+    ("campfire", "Campfire and Folk", "\U0001f525", [], "folk"),
+    ("music-hall", "Music Hall", "\U0001f3a9", [], "musicals"),
+    ("around-the-world", "Around the World", "\U0001f30d", [], "folk"),
+    ("bush-songs", "Australian Bush Songs", "\U0001f998", [], "folk"),
+    ("marching", "Marching Songs", "\U0001f941", [], "folk"),
+    ("hymns", "Hymns and Spirituals", "\U0001f54a\ufe0f", [], "hymns"),
+    ("originals", "RetroVerse Originals", "\u2728", ["kids"], None),
 ]
-# Where a song's categories differ from its pack's
+# Where a song's categories or style differ from its pack's
 CATEGORIES = {
     "Easter Egg Hunt": ["easter"], "Halloween on Hallow Hill": ["halloween"],
     "Happy Birthday to You": ["birthday"], "For He's a Jolly Good Fellow": ["birthday", "party"],
@@ -78,6 +80,37 @@ CATEGORIES = {
     "Sur le Pont d'Avignon": ["kids"], "Alouette": ["kids"], "La Cucaracha": ["party"],
     "The Grand Old Duke of York": ["kids"], "Yankee Doodle": ["kids"],
     "Go Tell It on the Mountain": ["christmas"], "Pass It On": ["kids", "party"], "Toast It Slow": [],
+}
+STYLES = {
+    "Jingle Bells": None, "Deck the Halls": "folk", "Deck the Den": None,
+    "For He's a Jolly Good Fellow": "folk", "Auld Lang Syne": "folk", "When the Saints Go Marching In": "hymns",
+    "The Grand Old Duke of York": None, "Toast It Slow": "folk",
+    "It's a Long Way to Tipperary": "musicals", "Over There": "musicals",
+}
+# An early year for each song, from the songbook's notes: when its words were
+# first printed or, where the notes don't say, the print they were read from.
+# The app shows only the decade, or "Before 1950". A song not here is from 2026.
+YEARS = {
+    "Jingle Bells": 1857, "Deck the Halls": 1862, "Good King Wenceslas": 1853, "Silent Night": 1818,
+    "Hark! The Herald Angels Sing": 1739, "Happy Birthday to You": 1901, "For He's a Jolly Good Fellow": 1846,
+    "Auld Lang Syne": 1796, "Pop Goes the Weasel": 1852, "Here We Go Round the Mulberry Bush": 1849,
+    "When the Saints Go Marching In": 1923, "Twinkle, Twinkle, Little Star": 1806, "Mary Had a Little Lamb": 1830,
+    "Row, Row, Row Your Boat": 1852, "Hickory Dickory Dock": 1744, "Frere Jacques": 1869,
+    "Old MacDonald Had a Farm": 1917, "London Bridge Is Falling Down": 1879, "Humpty Dumpty": 1797,
+    "Baa, Baa, Black Sheep": 1744, "Brahms' Lullaby": 1868, "Rock-a-bye, Baby": 1887, "All Through the Night": 1884,
+    "Sweet and Low": 1850, "Golden Slumbers": 1603, "Sleep, Baby, Sleep": 1918, "Bye, Baby Bunting": 1909,
+    "Fais dodo": 1870, "Lavender's Blue": 1877, "Oh My Darling, Clementine": 1884, "Home on the Range": 1910,
+    "Low Bridge, Everybody Down": 1912, "On Top of Old Smoky": 1916, "Red River Valley": 1896,
+    "Down in the Valley": 1909, "This Old Man": 1906, "She'll Be Coming Round the Mountain": 1927,
+    "Daisy Bell": 1892, "Oh! I Do Like to Be Beside the Seaside": 1907, "In the Good Old Summer Time": 1902,
+    "Waiting at the Church": 1906, "Sur le Pont d'Avignon": 1911, "Funiculi, Funicula": 1880, "Sakura Sakura": 1888,
+    "Alouette": 1879, "Molly Malone": 1876, "Muss i denn": 1824, "Santa Lucia": 1849, "La Cucaracha": 1921,
+    "Loch Lomond": 1909, "Waltzing Matilda": 1895, "Click Go the Shears": 1891, "Botany Bay": 1885,
+    "Bound for South Australia": 1888, "When Johnny Comes Marching Home": 1863, "The Grand Old Duke of York": 1913,
+    "The British Grenadiers": 1859, "Yankee Doodle": 1756, "It's a Long Way to Tipperary": 1912, "Over There": 1917,
+    "Amazing Grace": 1779, "All Things Bright and Beautiful": 1848, "Michael, Row the Boat Ashore": 1867,
+    "Swing Low, Sweet Chariot": 1872, "Abide with Me": 1847, "Go Tell It on the Mountain": 1909,
+    "Down by the Riverside": 1918, "The Battle Hymn of the Republic": 1862,
 }
 # May be in copyright in the United States until the end of 2030
 NOT_IN_PACKS = {"We Wish You a Merry Christmas"}
@@ -408,18 +441,24 @@ def make_all(jobs, source, sound):
                          for (title, _, _, credit), (_, home) in zip(done, jobs) if home == folder)
 
 
+def describe(title, categories, style):
+    style = STYLES.get(title, style)
+    return {"title": title, "categories": CATEGORIES.get(title, categories),
+            **({"style": style} if style else {}), "year": YEARS.get(title, 2026)}
+
+
 def make_packs(source):
     known = find_songs(source)
-    packs = [(volume, name, emoji, categories,
+    packs = [(volume, name, emoji, categories, style,
               [t for t, (v, song) in known.items() if v == volume and t not in NOT_IN_PACKS
                and song["verses"][0]["text"].strip().lower() != "none"])
-             for volume, name, emoji, categories in PACKS]
+             for volume, name, emoji, categories, style in PACKS]
     os.makedirs(PACK_DIR, exist_ok=True)
     listing = []
     with tempfile.TemporaryDirectory() as work:
-        make_all([(t, os.path.join(work, volume)) for volume, _, _, _, titles in packs for t in titles],
+        make_all([(t, os.path.join(work, volume)) for volume, *_, titles in packs for t in titles],
                  source, PACK_SOUND)
-        for volume, name, emoji, categories, titles in packs:
+        for volume, name, emoji, categories, style, titles in packs:
             path = os.path.join(PACK_DIR, volume + ".zip")
             with zipfile.ZipFile(path, "w") as z:
                 for file in sorted(os.listdir(os.path.join(work, volume))):
@@ -430,7 +469,7 @@ def make_packs(source):
                     with open(os.path.join(work, volume, file), "rb") as f:
                         z.writestr(info, f.read())
             listing.append({"id": volume, "name": name, "emoji": emoji, "bytes": os.path.getsize(path),
-                            "songs": [{"title": t, "categories": CATEGORIES.get(t, categories)} for t in titles]})
+                            "songs": [describe(t, categories, style) for t in titles]})
     with open(PACK_LIST, "w", encoding="utf-8") as f:
         json.dump(listing, f, ensure_ascii=False, indent=1)
         f.write("\n")

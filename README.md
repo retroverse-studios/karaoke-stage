@@ -10,6 +10,8 @@ A modern, themed karaoke player supporting CDG+MP3 and LRC formats. Built with R
 - **Vocal Slider** - Songs that come with their vocals in a separate file get a slider, from a plain instrumental up to the original recording
 - **Singing Score** - Optional microphone pitch detection compares your singing to the song's melody in real time (or to the backing track, for songs with no melody file), with a live pitch meter, streak confetti, and an end-of-song score
 - **Themed Categories** - Organize songs by occasion: Christmas, Easter, Birthday, Halloween, Romance, Kids, Neon Party, and more
+- **Style and Era Filters** - Show just the Rock, or just the 80s, in any category. Both are read from the MP3's own tags when it has them
+- **Favourites** - Star the songs you like, and show just those
 - **Custom Categories** - Create your own categories with custom names, emojis, colors, and particle effects
 - **Free Songs** - 77 songs to sing right away: carols, nursery rhymes, folk songs, music hall and more
 - **Bulk Import** - Import entire folders or ZIP files of karaoke songs with automatic MP3+CDG/LRC pair detection
@@ -62,7 +64,9 @@ npm test            # unit tests (vitest)
 1. Click **"Add Song"** button
 2. **Folder Import**: Click "Select Folder" to import multiple songs at once
 3. **ZIP Import**: Click "Select ZIP" and choose one or more ZIP files, such as the karaoke packs [VoxSplit](https://github.com/michael-borck/voxsplit) makes from an ordinary song. Safari may unzip a download by itself; use "Select Folder" for that
-4. **Single Upload**: Select an MP3 and a CDG or LRC file, enter a title, and choose categories
+4. **Single Upload**: Select an MP3 and a CDG or LRC file, enter a title, and choose categories, a style and a year
+
+An MP3's genre and year tags fill in its style and year. Many karaoke files have no such tags, and some give the year of the karaoke recording and not of the song, so check them.
 
 ### Free Songs
 
@@ -137,7 +141,10 @@ Songs are stored in the browser (IndexedDB). After your first import the app ask
 ### Organizing Songs
 
 - Use the category bar to filter songs by theme. The app reopens on the one you used last
-- Click the tag icon on a song card to assign/remove categories. A song with none appears under All Songs
+- Use the **Style** and **Era** lists beside the search box to narrow down any category. They offer only what your library holds, so they appear once a song has a style or a year
+- Click the tag icon on a song card to change its categories, style and year. A song with no category appears under All Songs
+- Click **Edit several** to give many songs a style or a year at once. Search or filter first, and "Select all" takes just the songs shown
+- Click the star on a song card to make it a favourite. The ⭐ button at the end of the category bar then shows your starred songs from every category
 - Click the pencil icon to rename songs
 - Create custom categories in Settings > Custom Categories
 
@@ -167,12 +174,14 @@ karaoke-stage/
 ├── components/
 │   ├── Atmosphere.tsx     # Falling particle effects + confetti bursts
 │   ├── DialogHost.tsx     # In-app messages and confirmations
+│   ├── EditSongsBar.tsx   # Gives several songs a style or year at once
 │   ├── ErrorBoundary.tsx  # Crash containment for library/player
 │   ├── KaraokeStage.tsx   # Main karaoke player
 │   ├── PitchMeter.tsx     # Live pitch match meter
 │   ├── SettingsModal.tsx  # Settings UI
 │   ├── SingingSummary.tsx # End-of-song score modal
 │   ├── SongCard.tsx       # Song list item
+│   ├── SongDetailsFields.tsx # The style and year fields
 │   ├── SongPacksModal.tsx # The free songs
 │   └── UploadModal.tsx    # Single upload + folder and ZIP import UI
 ├── formats/
@@ -193,9 +202,11 @@ karaoke-stage/
 │   ├── categoryMatcher.ts # Keyword-based categorization (+ tests)
 │   ├── dialogs.ts         # Queue behind DialogHost (+ tests)
 │   ├── folderImport.ts    # Folder scanning logic (+ tests)
+│   ├── id3.ts             # Reads genre and year from an MP3's tags (+ tests)
 │   ├── melody.ts          # Reads a pack's melody and compares a singer to it (+ tests)
 │   ├── offline.ts         # Registers the service worker, notices updates (+ tests)
 │   ├── pitchDetection.ts  # Autocorrelation pitch detection (+ tests)
+│   ├── songDetails.ts     # The styles and eras (+ tests)
 │   ├── songTitle.ts       # Song titles from file names (+ tests)
 │   ├── songPacks.ts       # Loads the free songs; songPacks.json lists them (+ tests)
 │   ├── storageHealth.ts   # Full-disk detection, persistent storage

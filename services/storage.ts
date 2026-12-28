@@ -7,6 +7,7 @@
 
 import { Song, ThemeId, LyricsFormat } from '../types';
 import type { Melody } from '../utils/melody';
+import type { SongDetails } from '../utils/songDetails';
 
 /** What came from the song's files */
 export interface SongContent {
@@ -20,23 +21,25 @@ export interface SongContent {
 }
 
 /** Song data as stored in the database (includes binary blobs) */
-export interface StoredSong extends SongContent {
+export interface StoredSong extends SongContent, SongDetails {
   id: string;
   title: string;
   cdgData?: Uint8Array;  // Legacy field for backwards compatibility
   isCustom: boolean;
   themeIds: ThemeId[];
   themeId?: ThemeId;  // Legacy field
+  favourite?: boolean;
 }
 
 /** Song metadata (no binary data) - used for listing */
-export interface SongMetadata {
+export interface SongMetadata extends SongDetails {
   id: string;
   title: string;
   duration: number;
   isCustom: boolean;
   themeIds: ThemeId[];
   lyricsFormat: LyricsFormat;
+  favourite: boolean;
   hasVocals: boolean;
   hasMelody: boolean;
 }
@@ -60,7 +63,7 @@ export interface StorageService {
   /** Save a new song */
   saveSong(song: Omit<StoredSong, 'id'> & { id?: string }): Promise<SongMetadata>;
   
-  /** Replace what came from the song's files; its title and categories stay */
+  /** Replace what came from the song's files; everything else about it stays */
   updateSongContent(id: string, content: SongContent): Promise<SongMetadata>;
 
   /** Update song title */
@@ -69,6 +72,12 @@ export interface StorageService {
   /** Update song categories */
   updateSongCategories(id: string, themeIds: ThemeId[]): Promise<void>;
   
+  /** Star a song, or take its star away */
+  updateSongFavourite(id: string, favourite: boolean): Promise<void>;
+
+  /** Change a song's style, year or both: only what is given, with undefined to clear it */
+  updateSongDetails(id: string, details: SongDetails): Promise<void>;
+
   /** Delete a song */
   deleteSong(id: string): Promise<void>;
 }

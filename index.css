@@ -40,6 +40,18 @@ body {
   font-family: 'Mountains of Christmas', cursive;
 }
 
+/* An arrow drawn here, as the browser's own sits against the edge */
+select {
+  appearance: none;
+  padding-right: 2.25rem;
+  background-image:
+    linear-gradient(45deg, transparent 50%, currentColor 50%),
+    linear-gradient(-45deg, transparent 50%, currentColor 50%);
+  background-position: right 1.25rem center, right 0.9375rem center;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+}
+
 @keyframes snowfall {
   0% { transform: translateY(-10vh) translateX(0); opacity: 1; }
   100% { transform: translateY(110vh) translateX(20px); opacity: 0.3; }

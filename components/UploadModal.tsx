@@ -10,6 +10,9 @@ import { pickAndScanFolder, pickAndScanZips, importSongPairs, isFolderPickerSupp
 import { isQuotaError, QUOTA_MESSAGE } from '../utils/storageHealth';
 import { showAlert, showConfirm } from '../utils/dialogs';
 import { songTitleFromFile } from '../utils/songTitle';
+import { readSongTags } from '../utils/id3';
+import type { SongDetails } from '../utils/songDetails';
+import SongDetailsFields from './SongDetailsFields';
 
 interface UploadModalProps {
   isOpen: boolean;
@@ -57,6 +60,7 @@ const UploadModal: React.FC<UploadModalProps> = ({
   const [uploadTitle, setUploadTitle] = useState('');
   // null until the user picks: then the category being browsed applies
   const [uploadCategories, setUploadCategories] = useState<ThemeId[] | null>(null);
+  const [uploadDetails, setUploadDetails] = useState<SongDetails>({});
   
   const [importProgress, setImportProgress] = useState<ImportProgress | null>(null);
   const [importResult, setImportResult] = useState<ImportResult | null>(null);
@@ -67,6 +71,7 @@ const UploadModal: React.FC<UploadModalProps> = ({
   const handleClose = () => {
     setUploadTitle('');
     setUploadCategories(null);
+    setUploadDetails({});
     setStagedFiles({});
     setImportProgress(null);
     setImportResult(null);
@@ -89,7 +94,7 @@ const UploadModal: React.FC<UploadModalProps> = ({
   const effectiveCategories = uploadCategories
     ?? (currentThemeId === 'classic' ? [] : [currentThemeId]);
 
-  const handleFileChange = (type: 'audio' | 'lyrics') => {
+  const handleFileChange = async (type: 'audio' | 'lyrics') => {
     const file = type === 'audio'
       ? audioFileRef.current?.files?.[0]
       : lyricsFileRef.current?.files?.[0];
@@ -100,6 +105,7 @@ const UploadModal: React.FC<UploadModalProps> = ({
       if (type === 'audio' && !uploadTitle) {
         setUploadTitle(songTitleFromFile(file.name));
       }
+      if (type === 'audio') setUploadDetails(await readSongTags(file));
     }
   };
 
@@ -119,13 +125,13 @@ const UploadModal: React.FC<UploadModalProps> = ({
         name: title,
         mp3File: audio,
         lyricsFile: lyrics,
-        suggestedCategories: effectiveCategories
+        suggestedCategories: effectiveCategories,
+        details: uploadDetails
       });
 
       if (outcome === 'added') {
         setStagedFiles({});
         setUploadTitle('');
-        setUploadCategories(null);
         setIsProcessing(false);
         handleClose();
       } else {
@@ -423,6 +429,17 @@ const UploadModal: React.FC<UploadModalProps> = ({
                 );
               })}
             </div>
+          </div>
+
+          <div className={`p-4 rounded-2xl border ${isDark ? 'bg-white/5 border-white/10' : 'bg-gray-50 border-gray-200'}`}>
+            <p className={`text-[10px] uppercase tracking-tighter mb-2 ${isDark ? 'text-gray-500' : 'text-gray-400'}`}>
+              5. Style and Year (optional)
+            </p>
+            <SongDetailsFields
+              details={uploadDetails}
+              onChange={(change) => setUploadDetails(prev => ({ ...prev, ...change }))}
+              isDark={isDark}
+            />
           </div>
         </div>
 

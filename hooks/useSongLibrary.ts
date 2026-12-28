@@ -11,6 +11,7 @@ import { storage, SongMetadata, SongContent } from '../services';
 import { detectFormat, readLyrics } from '../formats';
 import { showAlert } from '../utils/dialogs';
 import type { Melody } from '../utils/melody';
+import type { SongDetails } from '../utils/songDetails';
 
 /** A song's files, as chosen by the user */
 export interface SongFiles {
@@ -62,8 +63,12 @@ export interface UseSongLibraryReturn {
   renameSong: (id: string, newTitle: string) => Promise<void>;
   /** Change song categories */
   changeSongCategories: (id: string, themeIds: ThemeId[]) => Promise<void>;
+  /** Star a song, or take its star away */
+  setSongFavourite: (id: string, favourite: boolean) => Promise<void>;
+  /** Change the style, year or both of some songs: only what is given. False if it couldn't be saved */
+  changeSongDetails: (ids: string[], details: SongDetails) => Promise<boolean>;
   /** Add a new song (returns metadata) */
-  addSong: (data: SongFiles & { title: string; themeIds: ThemeId[] }) => Promise<SongMetadata>;
+  addSong: (data: SongFiles & SongDetails & { title: string; themeIds: ThemeId[] }) => Promise<SongMetadata>;
   /** Replace a song's files; its title and categories stay */
   updateSongFiles: (id: string, files: SongFiles) => Promise<SongMetadata>;
 }
@@ -171,14 +176,43 @@ export function useSongLibrary(): UseSongLibraryReturn {
     }
   }, [resyncAfterFailure]);
 
+  const setSongFavourite = useCallback(async (id: string, favourite: boolean) => {
+    // Optimistic UI update
+    setSongs(prev => prev.map(s => s.id === id ? { ...s, favourite } : s));
+
+    // Persist to storage
+    try {
+      await storage.updateSongFavourite(id, favourite);
+    } catch (err) {
+      await resyncAfterFailure('change your favourites', err);
+    }
+  }, [resyncAfterFailure]);
+
+  const changeSongDetails = useCallback(async (ids: string[], details: SongDetails) => {
+    // Optimistic UI update
+    setSongs(prev => prev.map(s => ids.includes(s.id) ? { ...s, ...details } : s));
+
+    // Persist to storage, one song at a time: a change may copy the song's
+    // files, and one transaction for all would hold every copy at once
+    try {
+      for (const id of ids) await storage.updateSongDetails(id, details);
+      return true;
+    } catch (err) {
+      await resyncAfterFailure('change the style or year', err);
+      return false;
+    }
+  }, [resyncAfterFailure]);
+
   const addSong = useCallback(async (
-    data: SongFiles & { title: string; themeIds: ThemeId[] }
+    data: SongFiles & SongDetails & { title: string; themeIds: ThemeId[] }
   ): Promise<SongMetadata> => {
     const metadata = await storage.saveSong({
       ...await readContent(data),
       title: data.title,
       isCustom: true,
-      themeIds: data.themeIds
+      themeIds: data.themeIds,
+      style: data.style,
+      year: data.year
     });
 
     setSongs(prev => [metadata, ...prev]);
@@ -201,6 +235,8 @@ export function useSongLibrary(): UseSongLibraryReturn {
     deleteSong,
     renameSong,
     changeSongCategories,
+    setSongFavourite,
+    changeSongDetails,
     addSong,
     updateSongFiles
   };

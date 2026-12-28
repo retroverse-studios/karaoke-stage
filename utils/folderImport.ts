@@ -4,6 +4,7 @@ import { isQuotaError } from './storageHealth';
 import { songTitleFromFile } from './songTitle';
 import { listZip } from './zip';
 import { Melody, parseMelody } from './melody';
+import type { SongDetails } from './songDetails';
 
 /**
  * Outcome of saving one song: added, or skipped because the title exists.
@@ -26,6 +27,7 @@ export interface SongPair {
   vocalsFile?: File;   // The lead vocals, when the MP3 has none
   melody?: Melody;     // What the lead sings, for scoring
   suggestedCategories: ThemeId[];
+  details?: SongDetails; // Style and year. Without it, the MP3's tags are used
 }
 
 export interface ImportProgress {

@@ -11,6 +11,10 @@ describe('matchCategories', () => {
     expect(matchCategories('Thriller')).toContain('halloween');
   });
 
+  it('does not take a hymn for an Easter song', () => {
+    expect(matchCategories('Amazing Grace')).toEqual([]);
+  });
+
   it('is case-insensitive', () => {
     expect(matchCategories('SANTA CLAUS IS COMING')).toContain('christmas');
   });
