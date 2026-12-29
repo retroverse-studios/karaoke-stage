@@ -26,6 +26,21 @@ describe('LrcRenderer parsing', () => {
     expect(r.getLines()).toHaveLength(2);
   });
 
+  it.each(['[00:01:50]A\n[00:02:00]B', '[0:1.5]A\n[0:2.0]B', '[00:01,50]A\r[00:02,00]B', '[ 00:01.50 ]A\n[ 00:02.00 ]B'])(
+    'reads other ways to write the time: %j', (lrc) => {
+      expect(load(lrc).getLines().map(l => [l.time, l.text])).toEqual([[1.5, 'A'], [2, 'B']]);
+    });
+
+  it('reads songs of over 99 minutes', () => {
+    expect(load('[100:01.00]Still going').getLines()[0].time).toBe(6001);
+  });
+
+  it('reads word times in square brackets', () => {
+    const [line] = load('[00:01.00]Silent [00:01.50]night[00:02.00]').getLines();
+    expect(line.text).toBe('Silent night');
+    expect(line.words?.map(w => w.time)).toEqual([1, 1.5, 2]);
+  });
+
   it('expands multiple timestamps on one line', () => {
     const r = load('[00:05.00][00:20.00]Chorus');
     const lines = r.getLines();

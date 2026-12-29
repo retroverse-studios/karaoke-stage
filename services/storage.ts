@@ -12,34 +12,27 @@ import type { SongDetails } from '../utils/songDetails';
 /** What came from the song's files */
 export interface SongContent {
   duration: number;
-  audioBlob: Blob | File;
+  audioBlob: Blob;
   lyricsFormat: LyricsFormat;
   lyricsData: Uint8Array | string;
   /** The lead vocals on their own. When present, audioBlob has none */
-  vocalsBlob?: Blob | File;
+  vocalsBlob?: Blob;
   melody?: Melody;
 }
 
-/** Song data as stored in the database (includes binary blobs) */
-export interface StoredSong extends SongContent, SongDetails {
-  id: string;
+/** What the user can change about a song */
+export interface SongInfo extends SongDetails {
   title: string;
-  cdgData?: Uint8Array;  // Legacy field for backwards compatibility
-  isCustom: boolean;
   themeIds: ThemeId[];
-  themeId?: ThemeId;  // Legacy field
-  favourite?: boolean;
+  favourite: boolean;
 }
 
-/** Song metadata (no binary data) - used for listing */
-export interface SongMetadata extends SongDetails {
+/** What the library lists about a song. None of its files, so reading them all is quick */
+export interface SongMetadata extends SongInfo {
   id: string;
-  title: string;
   duration: number;
   isCustom: boolean;
-  themeIds: ThemeId[];
   lyricsFormat: LyricsFormat;
-  favourite: boolean;
   hasVocals: boolean;
   hasMelody: boolean;
 }
@@ -51,38 +44,21 @@ export interface PlayableSong extends Song {
 
 /** Interface for storage implementations */
 export interface StorageService {
-  /** Initialize the storage (open DB, create tables, etc.) */
-  initialize(): Promise<void>;
-  
-  /** Get all songs (metadata only, no binary data) */
+  /** List every song, without its files */
   getAllSongs(): Promise<SongMetadata[]>;
   
   /** Get a single song with full data for playback */
   getSongForPlayback(id: string): Promise<PlayableSong | null>;
   
   /** Save a new song */
-  saveSong(song: Omit<StoredSong, 'id'> & { id?: string }): Promise<SongMetadata>;
+  saveSong(info: Omit<SongInfo, 'favourite'>, content: SongContent): Promise<SongMetadata>;
   
   /** Replace what came from the song's files; everything else about it stays */
   updateSongContent(id: string, content: SongContent): Promise<SongMetadata>;
 
-  /** Update song title */
-  updateSongTitle(id: string, title: string): Promise<void>;
-  
-  /** Update song categories */
-  updateSongCategories(id: string, themeIds: ThemeId[]): Promise<void>;
-  
-  /** Star a song, or take its star away */
-  updateSongFavourite(id: string, favourite: boolean): Promise<void>;
-
-  /** Change a song's style, year or both: only what is given, with undefined to clear it */
-  updateSongDetails(id: string, details: SongDetails): Promise<void>;
+  /** Change some songs: only what is given, with undefined to clear it. All are changed, or none */
+  updateSongInfo(ids: string[], change: Partial<SongInfo>): Promise<void>;
 
   /** Delete a song */
   deleteSong(id: string): Promise<void>;
-}
-
-/** Generate a unique song ID */
-export function generateSongId(): string {
-  return `song-${Date.now()}-${Math.random().toString(36).substring(2, 11)}`;
 }

@@ -57,12 +57,3 @@ export class CdgRenderer implements KaraokeRenderer {
     this.cdg = null;
   }
 }
-
-/**
- * Factory function to create a CDG renderer
- */
-export function createCdgRenderer(data: Uint8Array): CdgRenderer {
-  const renderer = new CdgRenderer();
-  renderer.load(data);
-  return renderer;
-}

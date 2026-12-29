@@ -55,10 +55,6 @@ export interface Song extends SongDetails {
   themeIds: ThemeId[];
   /** Starred by the user */
   favourite?: boolean;
-  /** @deprecated Use themeIds instead */
-  themeId?: ThemeId;
-  /** @deprecated Use lyricsData instead */
-  cdgData?: Uint8Array;
 }
 
 export type CategoryDisplayMode = 'emoji' | 'name' | 'both';

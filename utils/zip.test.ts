@@ -87,6 +87,25 @@ describe('listZip', () => {
     await expect(short.read()).rejects.toThrow('damaged');
     await expect(odd.read()).rejects.toThrow('compression');
   });
+
+  it('stops unpacking a file that holds more than it says, or says it is enormous', async () => {
+    const [bomb, huge] = await listZip(blob(makeZip([
+      { name: 'a.mp3', data: '0'.repeat(20e6), claimedSize: 1000 }, { name: 'b.mp3', claimedSize: 4e9 },
+    ])), all);
+    let chunks = 0;
+    const Unpacker = DecompressionStream;
+    vi.stubGlobal('DecompressionStream', class {
+      constructor(format: CompressionFormat) {
+        const count = new TransformStream({ transform(chunk, c) { chunks++; c.enqueue(chunk); } });
+        const unpacker = new Unpacker(format);
+        return { writable: unpacker.writable, readable: unpacker.readable.pipeThrough(count) };
+      }
+    });
+    await expect(bomb.read()).rejects.toThrow('damaged');
+    vi.unstubAllGlobals();
+    expect(chunks).toBeLessThan(10);
+    await expect(huge.read()).rejects.toThrow('too large');
+  });
 });
 
 describe('scanZips', () => {

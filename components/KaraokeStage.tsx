@@ -3,8 +3,10 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Song, UserSettings, ThemeConfig } from '../types';
 import { createRenderer, isGraphicsFormat, KaraokeRenderer, LyricsDisplay } from '../formats';
 import { usePitchDetection } from '../hooks/usePitchDetection';
+import { useWakeLock } from '../hooks/useWakeLock';
 import { canDecodeAudio } from '../utils/audioCheck';
 import { SongPlayer, TwoTrackPlayer } from '../utils/twoTrackPlayer';
+import FullScreenButton from './FullScreenButton';
 import PitchMeter from './PitchMeter';
 import SingingSummary from './SingingSummary';
 
@@ -77,14 +79,12 @@ const KaraokeStage: React.FC<KaraokeStageProps> = ({ song, settings, onExit, the
 
   // Initialize renderer when song changes
   useEffect(() => {
-    // Support both new lyricsData and legacy cdgData
-    const data = song.lyricsData || song.cdgData;
+    const data = song.lyricsData;
     const format = song.lyricsFormat || 'cdg';
     
     if (data) {
       try {
         rendererRef.current = createRenderer(format, data);
-        console.log(`[KaraokeStage] Initialized ${format.toUpperCase()} renderer for song:`, song.id);
       } catch (err) {
         console.error(`[KaraokeStage] Failed to initialize renderer:`, err);
         setError(`Failed to load ${format.toUpperCase()} data`);
@@ -95,7 +95,7 @@ const KaraokeStage: React.FC<KaraokeStageProps> = ({ song, settings, onExit, the
       rendererRef.current?.dispose();
       rendererRef.current = null;
     };
-  }, [song.id, song.lyricsData, song.cdgData, song.lyricsFormat]);
+  }, [song.id, song.lyricsData, song.lyricsFormat]);
 
   useEffect(() => {
     if (!hasVocals || !song.audioBlob || !song.vocalsBlob) return;
@@ -219,6 +219,25 @@ const KaraokeStage: React.FC<KaraokeStageProps> = ({ song, settings, onExit, the
     if (audioRef.current?.paused) play();
     else audioRef.current?.pause();
   }, [play]);
+
+  useWakeLock(isPlaying);
+
+  // The keys of any video player, from wherever the focus is. A button or
+  // slider that has the focus keeps Space for itself
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.repeat || document.querySelector('dialog[open]')) return;
+      if (e.key === ' ' && !error && !(e.target as Element).closest('button, input, [role]')) {
+        e.preventDefault();
+        togglePlay();
+      } else if (e.key === 'Escape' && !document.fullscreenElement) {
+        // In full screen, Escape is the browser's own key to leave that first
+        onExit();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [togglePlay, onExit, error]);
 
   // A sound output that fails gives the same media error as a bad file, so
   // look at the file itself before saying which it was
@@ -409,6 +428,9 @@ const KaraokeStage: React.FC<KaraokeStageProps> = ({ song, settings, onExit, the
             </button>
           )}
           
+          {/* A phone has no room for it here; the library has one too */}
+          <FullScreenButton className="hidden sm:flex w-9 h-9 bg-white/10 hover:bg-white/20 text-white rounded-full transition-all border border-white/10" />
+
           <button onClick={onExit} className="bg-white/10 hover:bg-white/20 text-white px-6 py-2 rounded-full text-sm font-bold transition-all border border-white/10">
             Exit Room
           </button>
@@ -562,7 +584,7 @@ const KaraokeStage: React.FC<KaraokeStageProps> = ({ song, settings, onExit, the
           </p>
         )}
         <div className="flex justify-center items-center space-x-12">
-          <button onClick={() => seek(currentTime - 10)} className="text-gray-400 hover:text-white transition-all transform hover:scale-125">
+          <button onClick={() => seek(currentTime - 10)} aria-label="Back 10 seconds" className="text-gray-400 hover:text-white transition-all transform hover:scale-125">
              <svg className="w-10 h-10" fill="currentColor" viewBox="0 0 20 20"><path d="M8.445 14.832A1 1 0 0010 14V6a1 1 0 00-1.555-.832l-6 4a1 1 0 000 1.664l6 4zM16.445 14.832A1 1 0 0018 14V6a1 1 0 00-1.555-.832l-6 4a1 1 0 000 1.664l6 4z"></path></svg>
           </button>
           
@@ -570,7 +592,7 @@ const KaraokeStage: React.FC<KaraokeStageProps> = ({ song, settings, onExit, the
              {isPlaying ? <svg className="w-12 h-12 short:w-8 short:h-8" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zM7 8a1 1 0 012 0v4a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v4a1 1 0 102 0V8a1 1 0 00-1-1z" clipRule="evenodd"></path></svg> : <svg className="w-12 h-12 short:w-8 short:h-8 translate-x-0.5" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clipRule="evenodd"></path></svg>}
           </button>
 
-          <button onClick={() => seek(currentTime + 10)} className="text-gray-400 hover:text-white transition-all transform hover:scale-125">
+          <button onClick={() => seek(currentTime + 10)} aria-label="Forward 10 seconds" className="text-gray-400 hover:text-white transition-all transform hover:scale-125">
              <svg className="w-10 h-10" fill="currentColor" viewBox="0 0 20 20"><path d="M4.555 5.168A1 1 0 003 6v8a1 1 0 001.555.832l6-4a1 1 0 000-1.664l-6-4zM11.555 5.168A1 1 0 0010 6v8a1 1 0 001.555.832l6-4a1 1 0 000-1.664l-6-4z"></path></svg>
           </button>
         </div>

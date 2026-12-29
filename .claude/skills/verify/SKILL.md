@@ -37,7 +37,7 @@ Flows worth driving:
 - Library load → "Add Song" button visible (Tailwind check: its computed border-radius should be 16px).
 - Upload modal → set both `input[type=file]`, title auto-fills, "Add to Collection" → card appears **without page reload** (set `window.__marker` before, check after).
 - Click card → stage → "Tap to Start Show" → clock (`span.font-mono`) advances.
-- Delete card → press "Delete" in the in-app dialog (`dialog[open]`; the app uses no `window.confirm`/`alert`).
+- Delete card → press "Delete" in the in-app dialog (`dialog[role=alertdialog]`, since Settings and Add Songs are dialogs too; the app uses no `window.confirm`/`alert`).
 
 ## Gotchas
 

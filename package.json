@@ -2,7 +2,7 @@
   "name": "karaoke-stage",
   "description": "A themed CDG+MP3 karaoke player with multi-format support",
   "private": true,
-  "version": "1.2.0",
+  "version": "1.2.1",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -16,17 +16,19 @@
     "desktop:build": "npm run clean:appledouble && tauri build"
   },
   "dependencies": {
+    "@tauri-apps/api": "^2.13.0",
     "cdgraphics": "^7.0.0",
     "react": "^19.2.3",
     "react-dom": "^19.2.3"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.3",
-    "@tauri-apps/cli": "^2.11.4",
+    "@tauri-apps/cli": "^2.13.1",
     "@types/node": "^22.14.0",
     "@types/react": "^19.2.7",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^5.0.0",
+    "fake-indexeddb": "^6.2.9",
     "tailwindcss": "^4.3.3",
     "typescript": "~5.8.2",
     "vite": "^6.2.0",

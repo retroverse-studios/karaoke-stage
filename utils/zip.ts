@@ -18,6 +18,9 @@ const FILE_RECORD = 0x04034b50;
 const END_BYTES = 22;
 const MAX_COMMENT = 0xffff;
 
+/** Far more than any song. A small ZIP can be made to unpack to more than the memory holds */
+const MAX_FILE_BYTES = 500e6;
+
 const DAMAGED = "it is damaged or isn't a ZIP";
 
 const viewOf = async (blob: Blob) => new DataView(await blob.arrayBuffer());
@@ -77,6 +80,7 @@ export async function listZip(zip: Blob, wanted: (path: string) => boolean): Pro
 async function readEntry(
   zip: Blob, start: number, method: number, packedBytes: number, bytes: number
 ): Promise<Blob> {
+  if (bytes > MAX_FILE_BYTES) throw new Error('a file in it is too large');
   const header = await viewOf(zip.slice(start, start + 30));
   if (header.byteLength < 30 || header.getUint32(0, true) !== FILE_RECORD) throw new Error(DAMAGED);
   const dataStart = start + 30 + header.getUint16(26, true) + header.getUint16(28, true);
@@ -86,10 +90,26 @@ async function readEntry(
   if (method === 0) {
     data = packed;
   } else if (method === 8) {
-    data = await new Response(packed.stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob();
+    data = await unpack(packed, bytes);
   } else {
     throw new Error(`Unsupported ZIP compression (${method})`);
   }
   if (data.size !== bytes) throw new Error(DAMAGED);
   return data;
+}
+
+/** Stops as soon as there is more than the ZIP said, however much that would come to */
+async function unpack(packed: Blob, bytes: number): Promise<Blob> {
+  const reader = packed.stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();
+  const parts: BlobPart[] = [];
+  let size = 0;
+  for (let next = await reader.read(); !next.done; next = await reader.read()) {
+    size += next.value.byteLength;
+    if (size > bytes) {
+      void reader.cancel().catch(() => {});
+      throw new Error(DAMAGED);
+    }
+    parts.push(next.value);
+  }
+  return new Blob(parts);
 }

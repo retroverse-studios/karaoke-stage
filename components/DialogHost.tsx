@@ -4,7 +4,7 @@
  * Shows the messages and questions raised through utils/dialogs.
  */
 
-import React, { useEffect, useRef, useSyncExternalStore } from 'react';
+import React, { useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import { answerDialog, currentDialog, subscribeDialogs } from '../utils/dialogs';
 
 const DialogHost: React.FC<{ isDark: boolean }> = ({ isDark }) => {
@@ -12,7 +12,7 @@ const DialogHost: React.FC<{ isDark: boolean }> = ({ isDark }) => {
   const ref = useRef<HTMLDialogElement>(null);
   const id = request?.id;
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const dialog = ref.current;
     if (id === undefined || !dialog) return;
     dialog.showModal();

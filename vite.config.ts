@@ -17,11 +17,12 @@ const CSP = [
   "connect-src 'self'",
 ].join('; ');
 
-// Build-only: the dev server needs inline scripts for HMR, which this CSP forbids
+// Build-only: the dev server needs inline scripts for HMR, which this CSP forbids.
+// The desktop app has a CSP of its own, in src-tauri/tauri.conf.json
 function injectCsp(): Plugin {
   return {
     name: 'inject-csp',
-    apply: 'build',
+    apply: (_, { command }) => command === 'build' && !process.env.TAURI_ENV_PLATFORM,
     transformIndexHtml: () => [{
       tag: 'meta',
       attrs: { 'http-equiv': 'Content-Security-Policy', content: CSP },

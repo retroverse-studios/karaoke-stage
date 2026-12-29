@@ -16,6 +16,7 @@ A modern, themed karaoke player supporting CDG+MP3 and LRC formats. Built with R
 - **Free Songs** - 77 songs to sing right away: carols, nursery rhymes, folk songs, music hall and more
 - **Bulk Import** - Import entire folders or ZIP files of karaoke songs with automatic MP3+CDG/LRC pair detection
 - **Auto-Categorization** - Smart keyword matching automatically suggests categories based on song titles
+- **Made for the Big Screen** - A full screen button, and the screen stays awake while a song plays
 - **Dark/Light Mode** - Toggle between dark and light themes
 - **Works Offline** - Songs are stored on your device (IndexedDB), and after the first visit the web app opens with no internet. Install it from the browser's menu to run it in its own window. When a newer version has been stored, the library offers to reload
 - **Responsive Design** - Works on desktop and tablet devices
@@ -96,6 +97,8 @@ They have synthesised backing with a guide tune, timed lyrics, and a melody for 
 | **CDG** | Classic karaoke with graphics | `.mp3` + `.cdg` |
 | **LRC** | Text-based lyrics (basic and enhanced word timing) | `.mp3` + `.lrc` |
 
+LRC times can be written `[00:12.34]` or `[00:12:34]`. A file with no times in it is refused, because the lyrics could not follow the music.
+
 Both files must have the same base name (e.g., `song.mp3` and `song.cdg`). When a folder contains both a `.cdg` and an `.lrc` for the same song, CDG wins.
 
 Songs are titled from the file name, without a zero-padded track number (`Song - 01.mp3` becomes "Song"). The folder or ZIP name is used only when the file name says nothing, as in `Jingle Bells/track01.mp3`.
@@ -123,6 +126,14 @@ python3 tools/make_songs.py --packs          # the free songs, in public/song-pa
 
 It makes any song that has words. The two songs in `tools/seasonal.txt` were written for this app. Git ignores the `songs/` folder. Import from it with **Add Song → Select Folder**. `CREDITS.txt`, beside the songs, says where each tune and its words come from. "We Wish You a Merry Christmas" may still be in copyright in the United States until the end of 2030, so check before you share it; it is not in the packs. Nor are the sea shanties, whose tunes have still to be checked against old prints.
 
+### On a TV or Projector
+
+The button with four corners, at the top right of the library and the player, fills the screen, which stays full from one song to the next. It is left out where the browser doesn't offer full screen, and in the player on narrow screens.
+
+The screen stays awake while a song plays. In a browser this needs HTTPS or `localhost`, and the browser can refuse, for example when the battery is low.
+
+In the player, **Space** plays and pauses. **Escape** leaves full screen, or else goes back to the library.
+
 ### Singing Score
 
 Click **"Enable Mic"** in the player to turn on pitch detection. The app finds your pitch by autocorrelation, compares it to the song, shows a live meter, and presents a score summary when the song ends. Microphone audio never leaves the browser.
@@ -137,6 +148,8 @@ Click **"Enable Mic"** in the player to turn on pitch detection. The app finds y
 ### Keeping Your Library
 
 Songs are stored in the browser (IndexedDB). After your first import the app asks the browser to keep that data, and **Settings → General → Library Storage** shows whether it agreed. Unprotected data can be cleared when the disk runs low, and Safari clears sites that go unused for about a week. Keep your original song folder so you can re-import. If the disk fills up mid-import, the import stops and tells you how many songs were saved.
+
+Version 1.2.1 keeps the list of songs apart from their files, so that a big library opens quickly. It rearranges an existing library the first time it opens, which can take a few seconds. After that, an older version of the app can't open the library.
 
 ### Organizing Songs
 
@@ -176,7 +189,9 @@ karaoke-stage/
 │   ├── DialogHost.tsx     # In-app messages and confirmations
 │   ├── EditSongsBar.tsx   # Gives several songs a style or year at once
 │   ├── ErrorBoundary.tsx  # Crash containment for library/player
+│   ├── FullScreenButton.tsx # Fills the screen, where the browser can
 │   ├── KaraokeStage.tsx   # Main karaoke player
+│   ├── Modal.tsx          # The window that Settings, Add Songs and others share
 │   ├── PitchMeter.tsx     # Live pitch match meter
 │   ├── SettingsModal.tsx  # Settings UI
 │   ├── SingingSummary.tsx # End-of-song score modal
@@ -193,10 +208,11 @@ karaoke-stage/
 ├── hooks/
 │   ├── usePitchDetection.ts # Mic capture, pitch analysis, scoring
 │   ├── useSettings.ts       # Persistent user settings
-│   └── useSongLibrary.ts    # Song CRUD over the storage service
+│   ├── useSongLibrary.ts    # Song CRUD over the storage service
+│   └── useWakeLock.ts       # Keeps the screen on while a song plays
 ├── services/
 │   ├── storage.ts           # StorageService interface (swappable for Electron/Tauri)
-│   └── IndexedDBStorage.ts  # IndexedDB implementation
+│   └── IndexedDBStorage.ts  # IndexedDB implementation (+ tests)
 ├── utils/
 │   ├── audioCheck.ts      # Tells a damaged MP3 from a failed sound output
 │   ├── categoryMatcher.ts # Keyword-based categorization (+ tests)

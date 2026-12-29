@@ -7,7 +7,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { Song, ThemeId } from '../types';
-import { storage, SongMetadata, SongContent } from '../services';
+import { storage, SongMetadata, SongContent, SongInfo } from '../services';
 import { detectFormat, readLyrics } from '../formats';
 import { showAlert } from '../utils/dialogs';
 import type { Melody } from '../utils/melody';
@@ -83,7 +83,6 @@ export function useSongLibrary(): UseSongLibraryReturn {
   useEffect(() => {
     const loadLibrary = async () => {
       try {
-        await storage.initialize();
         const loadedSongs = await storage.getAllSongs();
         setSongs(loadedSongs);
       } catch (err) {
@@ -145,75 +144,39 @@ export function useSongLibrary(): UseSongLibraryReturn {
     }
   }, [resyncAfterFailure]);
 
-  const renameSong = useCallback(async (id: string, newTitle: string) => {
-    const trimmedTitle = newTitle.trim();
-    if (!trimmedTitle) return;
-
-    // Optimistic UI update
-    setSongs(prev => prev.map(s => 
-      s.id === id ? { ...s, title: trimmedTitle } : s
-    ));
-
-    // Persist to storage
+  // Change some songs on screen at once, then in storage. False if it couldn't be saved
+  const changeSongs = useCallback(async (ids: string[], change: Partial<SongInfo>, action: string) => {
+    setSongs(prev => prev.map(s => ids.includes(s.id) ? { ...s, ...change } : s));
     try {
-      await storage.updateSongTitle(id, trimmedTitle);
-    } catch (err) {
-      await resyncAfterFailure('rename the song', err);
-    }
-  }, [resyncAfterFailure]);
-
-  const changeSongCategories = useCallback(async (id: string, themeIds: ThemeId[]) => {
-    // Optimistic UI update
-    setSongs(prev => prev.map(s => 
-      s.id === id ? { ...s, themeIds } : s
-    ));
-
-    // Persist to storage
-    try {
-      await storage.updateSongCategories(id, themeIds);
-    } catch (err) {
-      await resyncAfterFailure('change the song categories', err);
-    }
-  }, [resyncAfterFailure]);
-
-  const setSongFavourite = useCallback(async (id: string, favourite: boolean) => {
-    // Optimistic UI update
-    setSongs(prev => prev.map(s => s.id === id ? { ...s, favourite } : s));
-
-    // Persist to storage
-    try {
-      await storage.updateSongFavourite(id, favourite);
-    } catch (err) {
-      await resyncAfterFailure('change your favourites', err);
-    }
-  }, [resyncAfterFailure]);
-
-  const changeSongDetails = useCallback(async (ids: string[], details: SongDetails) => {
-    // Optimistic UI update
-    setSongs(prev => prev.map(s => ids.includes(s.id) ? { ...s, ...details } : s));
-
-    // Persist to storage, one song at a time: a change may copy the song's
-    // files, and one transaction for all would hold every copy at once
-    try {
-      for (const id of ids) await storage.updateSongDetails(id, details);
+      await storage.updateSongInfo(ids, change);
       return true;
     } catch (err) {
-      await resyncAfterFailure('change the style or year', err);
+      await resyncAfterFailure(action, err);
       return false;
     }
   }, [resyncAfterFailure]);
 
+  const renameSong = useCallback(async (id: string, newTitle: string) => {
+    const title = newTitle.trim();
+    if (title) await changeSongs([id], { title }, 'rename the song');
+  }, [changeSongs]);
+
+  const changeSongCategories = useCallback(async (id: string, themeIds: ThemeId[]) => {
+    await changeSongs([id], { themeIds }, 'change the song categories');
+  }, [changeSongs]);
+
+  const setSongFavourite = useCallback(async (id: string, favourite: boolean) => {
+    await changeSongs([id], { favourite }, 'change your favourites');
+  }, [changeSongs]);
+
+  const changeSongDetails = useCallback((ids: string[], details: SongDetails) =>
+    changeSongs(ids, details, 'change the style or year'), [changeSongs]);
+
   const addSong = useCallback(async (
     data: SongFiles & SongDetails & { title: string; themeIds: ThemeId[] }
   ): Promise<SongMetadata> => {
-    const metadata = await storage.saveSong({
-      ...await readContent(data),
-      title: data.title,
-      isCustom: true,
-      themeIds: data.themeIds,
-      style: data.style,
-      year: data.year
-    });
+    const { title, themeIds, style, year } = data;
+    const metadata = await storage.saveSong({ title, themeIds, style, year }, await readContent(data));
 
     setSongs(prev => [metadata, ...prev]);
     return metadata;

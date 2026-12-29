@@ -1,5 +1,5 @@
 
-import React, { useState } from 'react';
+import React, { memo, useState } from 'react';
 import { ThemeConfig, ThemeId } from '../types';
 import { SongMetadata } from '../services';
 import { showConfirm } from '../utils/dialogs';
@@ -320,4 +320,5 @@ const SongCard: React.FC<SongCardProps> = ({ song, onSelect, onDelete, onRename,
   );
 };
 
-export default SongCard;
+// A library can hold thousands of cards, and most changes concern one of them
+export default memo(SongCard);

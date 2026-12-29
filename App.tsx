@@ -14,18 +14,22 @@ import SongPacksModal from './components/SongPacksModal';
 import EditSongsBar from './components/EditSongsBar';
 import ErrorBoundary from './components/ErrorBoundary';
 import DialogHost from './components/DialogHost';
+import FullScreenButton from './components/FullScreenButton';
 import { ThemeId, ThemeConfig } from './types';
 import { SongMetadata } from './services';
 import { useSettings } from './hooks/useSettings';
 import { useSongLibrary } from './hooks/useSongLibrary';
 import { SaveOutcome, SongPair } from './utils/folderImport';
 import { readSongTags } from './utils/id3';
-import { eraName, eraOf, StyleId, STYLES } from './utils/songDetails';
+import { eraName, eraOf, SongDetails, StyleId, STYLES } from './utils/songDetails';
 import { requestPersistentStorage } from './utils/storageHealth';
 import { isUpdateReady, subscribeUpdateReady } from './utils/offline';
 
 /** Filter for songs whose style, or year, nobody has filled in */
 const NOT_SET = 'none';
+
+// Much quicker than localeCompare, which sets one of these up for every pair
+const byTitle = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' }).compare;
 
 const titleKey = (title: string) => title.trim().toLowerCase();
 
@@ -131,13 +135,16 @@ const App: React.FC = () => {
       const matchesStyle = !styleFilter || (song.style ?? NOT_SET) === styleFilter;
       const matchesEra = !eraFilter || (song.year === undefined ? NOT_SET : String(eraOf(song.year))) === eraFilter;
       return matchesSearch && matchesTheme && matchesStyle && matchesEra && (!onlyFavourites || song.favourite);
-    }).sort((a, b) => a.title.localeCompare(b.title, undefined, { numeric: true, sensitivity: 'base' }));
+    }).sort((a, b) => byTitle(a.title, b.title));
   }, [searchTerm, songs, settings.themeId, onlyFavourites, styleFilter, eraFilter]);
 
   // Only songs in view count as selected, so none is changed unseen
   const selectedShown = selectedIds ? filteredSongs.filter(s => selectedIds.includes(s.id)) : [];
-  const toggleSelected = (id: string) =>
-    setSelectedIds(ids => ids && (ids.includes(id) ? ids.filter(other => other !== id) : [...ids, id]));
+  // These two stay the same function, or every card would be drawn again each time
+  const toggleSelected = useCallback((id: string) =>
+    setSelectedIds(ids => ids && (ids.includes(id) ? ids.filter(other => other !== id) : [...ids, id])), []);
+  const changeOneSongsDetails = useCallback((id: string, details: SongDetails) =>
+    changeSongDetails([id], details), [changeSongDetails]);
 
   // Existing songs by title, ignoring case, for duplicate detection during
   // import. A ref (updated on every songs change) because a bulk import loop
@@ -246,20 +253,25 @@ const App: React.FC = () => {
         isDark ? activeTheme.bgGradient : 'from-gray-100 via-gray-50 to-gray-100'
       } pointer-events-none`}></div>
 
-      <header className="relative z-10 px-6 pt-18 pb-12 text-center">
-        {/* Settings Button */}
-        <button
-          onClick={() => setShowSettings(true)}
-          className={`absolute top-4 right-4 h-11 px-4 rounded-xl flex items-center gap-2 text-sm font-bold transition-all z-50 ${
+      {/* Out of reach of the Tab key while the player covers it */}
+      <header inert={!!currentSong} className="relative z-10 px-6 pt-18 pb-12 text-center">
+        <div className="absolute top-4 right-4 z-50 flex gap-2">
+          <FullScreenButton className={`flex w-11 h-11 rounded-xl transition-all ${
             isDark ? 'bg-white/15 hover:bg-white/25 text-white' : 'bg-gray-200 hover:bg-gray-300 text-gray-700'
-          }`}
-        >
-          <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-          </svg>
-          Settings
-        </button>
+          }`} />
+          <button
+            onClick={() => setShowSettings(true)}
+            className={`h-11 px-4 rounded-xl flex items-center gap-2 text-sm font-bold transition-all ${
+              isDark ? 'bg-white/15 hover:bg-white/25 text-white' : 'bg-gray-200 hover:bg-gray-300 text-gray-700'
+            }`}
+          >
+            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+            </svg>
+            Settings
+          </button>
+        </div>
 
         <h1 
           className={`text-[clamp(2.25rem,12vw,3.75rem)] leading-none md:text-7xl wrap-break-word ${activeTheme.font} font-bold mb-2`}
@@ -393,7 +405,7 @@ const App: React.FC = () => {
                     onRename={renameSong}
                     onChangeCategories={changeSongCategories}
                     onSetFavourite={setSongFavourite}
-                    onChangeDetails={(id, details) => changeSongDetails([id], details)}
+                    onChangeDetails={changeOneSongsDetails}
                     selected={selectedIds?.includes(song.id)}
                     onToggleSelected={toggleSelected}
                     theme={primaryTheme}
@@ -410,7 +422,7 @@ const App: React.FC = () => {
                 <p className="text-4xl mb-4">⚠️</p>
                 <p className="font-bold mb-2">Your library couldn't be opened</p>
                 <p className="mb-6 opacity-70">
-                  Your songs have not been deleted. The browser reported: {loadError}
+                  Your songs have not been deleted. The reason given: {loadError}
                 </p>
                 <button
                   onClick={() => window.location.reload()}

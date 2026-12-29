@@ -10,6 +10,9 @@
  * Enhanced LRC (word-level timing):
  *   [mm:ss.xx]<mm:ss.xx>Word <mm:ss.xx>by <mm:ss.xx>word
  * 
+ * Some files write the time as [mm:ss:xx] or [m:s], or put the word times in
+ * square brackets too.
+ *
  * Metadata tags:
  *   [ar:Artist Name]
  *   [ti:Track Title]
@@ -18,6 +21,17 @@
  */
 
 import { KaraokeRenderer, RenderResult, KaraokeFormatType, LrcLine, LrcMetadata } from './types';
+
+const TIME = String.raw`\s*(\d{1,3}):(\d{1,2})(?:[.:,](\d{1,3}))?\s*`;
+/** A time at the very start of the text */
+const LINE_TIME = new RegExp(String.raw`^\s*\[${TIME}\]`);
+const WORD_TIME = new RegExp(String.raw`<${TIME}>|\[${TIME}\]`, 'g');
+
+/** Seconds from the minutes, seconds and fraction that a pattern above found */
+function secondsFrom(match: RegExpExecArray): number {
+  const [minutes, seconds, fraction = ''] = match.slice(1).filter(part => part !== undefined);
+  return Number(minutes) * 60 + Number(`${seconds}.${fraction}`);
+}
 
 export class LrcRenderer implements KaraokeRenderer {
   readonly formatType: KaraokeFormatType = 'lrc';
@@ -48,7 +62,7 @@ export class LrcRenderer implements KaraokeRenderer {
     this.metadata = {};
     this.offsetMs = 0;
 
-    const lines = text.split(/\r?\n/);
+    const lines = text.split(/\r\n?|\n/);
     
     for (const line of lines) {
       const trimmed = line.trim();
@@ -74,23 +88,17 @@ export class LrcRenderer implements KaraokeRenderer {
       
       // Parse timestamp(s) and lyrics
       // Handles both [mm:ss.xx]lyrics and [mm:ss.xx][mm:ss.xx]lyrics (multiple timestamps)
-      const timeRegex = /\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\]/g;
       const timestamps: number[] = [];
+      let rest = trimmed;
       let match;
-      let lastIndex = 0;
-      
-      while ((match = timeRegex.exec(trimmed)) !== null) {
-        const minutes = parseInt(match[1], 10);
-        const seconds = parseInt(match[2], 10);
-        const centiseconds = match[3] ? parseInt(match[3].padEnd(3, '0').slice(0, 3), 10) : 0;
-        const timeSeconds = minutes * 60 + seconds + centiseconds / 1000;
-        timestamps.push(timeSeconds);
-        lastIndex = timeRegex.lastIndex;
+      while ((match = LINE_TIME.exec(rest)) !== null) {
+        timestamps.push(secondsFrom(match));
+        rest = rest.slice(match[0].length);
       }
       
       if (timestamps.length === 0) continue;
 
-      const lyrics = trimmed.slice(lastIndex).trim();
+      const lyrics = rest.trim();
       // Timed empty lines are kept: they blank the display during instrumental breaks
 
       // Parse word-level timing if present (enhanced LRC)
@@ -128,13 +136,11 @@ export class LrcRenderer implements KaraokeRenderer {
    * Format: <mm:ss.xx>word <mm:ss.xx>word
    */
   private parseWordTimings(text: string, lineTime: number): { time: number; text: string }[] | null {
-    const wordRegex = /<(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?>/g;
     const words: { time: number; text: string }[] = [];
 
-    let match;
     let lastIndex = 0;
 
-    while ((match = wordRegex.exec(text)) !== null) {
+    for (const match of text.matchAll(WORD_TIME)) {
       // Get text before this timestamp (belongs to previous word or is whitespace)
       const textBefore = text.slice(lastIndex, match.index);
       if (textBefore) {
@@ -146,13 +152,8 @@ export class LrcRenderer implements KaraokeRenderer {
         }
       }
 
-      const minutes = parseInt(match[1], 10);
-      const seconds = parseInt(match[2], 10);
-      const centiseconds = match[3] ? parseInt(match[3].padEnd(3, '0').slice(0, 3), 10) : 0;
-      const timeSeconds = minutes * 60 + seconds + centiseconds / 1000;
-      
-      words.push({ time: timeSeconds, text: '' });
-      lastIndex = wordRegex.lastIndex;
+      words.push({ time: secondsFrom(match), text: '' });
+      lastIndex = match.index + match[0].length;
     }
     
     // Get remaining text after last timestamp
@@ -265,13 +266,4 @@ export class LrcRenderer implements KaraokeRenderer {
     this.lines = [];
     this.metadata = {};
   }
-}
-
-/**
- * Factory function to create an LRC renderer
- */
-export function createLrcRenderer(data: string | Uint8Array): LrcRenderer {
-  const renderer = new LrcRenderer();
-  renderer.load(data);
-  return renderer;
 }
